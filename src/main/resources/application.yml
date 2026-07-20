@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: osmosis-auth
+
+server:
+  port: 8210
+  address: 127.0.0.1
+  # Caddy terminates TLS and forwards X-Forwarded-*; honour it so the cookie gets Secure and
+  # request.isSecure() is true.
+  forward-headers-strategy: framework
+
+app:
+  admin:
+    username: ${ADMIN_USERNAME:}
+    # The one place the password hash is used. Empty => fail closed (no login succeeds).
+    password-hash: ${ADMIN_PASSWORD_HASH:}
+# SSO_SIGNING_KEY is read directly from the environment in LoginController.
