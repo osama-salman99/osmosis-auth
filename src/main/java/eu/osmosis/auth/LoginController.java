@@ -71,14 +71,14 @@ public class LoginController {
                         HttpServletResponse response,
                         Model model) {
         String dest = safeNext(next);
-        // remoteAddr is the Caddy/Cloudflare hop (a single shared IP), so throttle on the real
-        // client from X-Forwarded-For — keying on the proxy IP would throttle the whole fleet,
-        // including the one legitimate user.
+        // remoteAddr is a Cloudflare edge IP that rotates per request, so throttle on the real
+        // visitor from CF-Connecting-IP — keying on the rotating proxy hop would never accumulate,
+        // and could throttle unrelated users sharing an edge node.
         String clientIp = clientIp(request);
 
         if (throttle.isBlocked(clientIp)) {
-            log.warn("Throttled login attempt: remoteAddr={} xff='{}'",
-                    request.getRemoteAddr(), logSafe(request.getHeader("X-Forwarded-For")));
+            log.warn("Throttled login attempt: clientIp={} remoteAddr={}",
+                    logSafe(clientIp), request.getRemoteAddr());
             response.setStatus(429);
             model.addAttribute("next", dest);
             model.addAttribute("throttled", true);
@@ -94,11 +94,10 @@ public class LoginController {
             throttle.recordFailure(clientIp);
             // This is the fleet's single password and the endpoint is public, yet nothing
             // recorded failed attempts — so a brute-force was invisible. Log it (never the
-            // password) so it can be noticed / fed to a fail2ban-style jail. remoteAddr is the
-            // proxy hop; the real client is in X-Forwarded-For behind Caddy/Cloudflare.
-            log.warn("Failed login attempt: username='{}' remoteAddr={} xff='{}'",
-                    logSafe(username), request.getRemoteAddr(),
-                    logSafe(request.getHeader("X-Forwarded-For")));
+            // password) so it can be noticed / fed to a fail2ban-style jail. clientIp is the real
+            // visitor (CF-Connecting-IP); remoteAddr is only the Cloudflare edge hop.
+            log.warn("Failed login attempt: username='{}' clientIp={} remoteAddr={}",
+                    logSafe(username), logSafe(clientIp), request.getRemoteAddr());
             sleepQuietly(FAILED_LOGIN_DELAY_MS);
             return "redirect:/?error=1&next=" + urlEncode(dest);
         }
@@ -140,10 +139,13 @@ public class LoginController {
         return req.isSecure() ? c + "; Secure" : c;
     }
 
-    // The real client behind Caddy/Cloudflare: first hop of X-Forwarded-For, else the direct peer.
-    // (XFF is client-supplied, so this is a speed-bump, not a hard identity — hence generous limits
-    // and no permanent lockout.)
+    // The real visitor. DNS is Cloudflare-proxied, so Cloudflare sets CF-Connecting-IP to the
+    // actual client and overwrites any client-supplied value — present and unspoofable from
+    // outside. Fall back to the first X-Forwarded-For hop, then the direct peer (a rotating
+    // Cloudflare edge IP in practice), so the throttle degrades safely if the header ever changes.
     private static String clientIp(HttpServletRequest req) {
+        String cf = req.getHeader("CF-Connecting-IP");
+        if (cf != null && !cf.isBlank()) return cf.trim();
         String xff = req.getHeader("X-Forwarded-For");
         if (xff != null && !xff.isBlank()) {
             int comma = xff.indexOf(',');
