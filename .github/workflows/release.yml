@@ -22,7 +22,7 @@ jobs:
       - name: Build
         run: |
           chmod +x ./gradlew
-          ./gradlew clean build --parallel
+          ./gradlew clean build --parallel -PosmosisVersion=v${GITHUB_RUN_NUMBER}
 
       - name: Resolve artifact and tag
         id: art
