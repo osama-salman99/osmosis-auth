@@ -26,18 +26,32 @@ public class LoginController {
     private static final Logger log = LoggerFactory.getLogger(LoginController.class);
     private static final String DEFAULT_NEXT = "https://example.test/";
 
+    // A modest pause on every failed attempt: slows scripted brute-force without annoying a real
+    // user who fat-fingers their password once.
+    private static final long FAILED_LOGIN_DELAY_MS = 500;
+
     private final String adminUsername;
     private final String adminPasswordHash;
     private final String ssoKey;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final LoginThrottle throttle;
+    // A valid throwaway hash we verify against when the username is unknown, so BCrypt runs on
+    // every attempt and response timing no longer reveals whether a username exists. Its cost
+    // matches the real hash so the two paths take the same time.
+    private final String dummyHash;
 
     public LoginController(
             @Value("${app.admin.username:}") String adminUsername,
             @Value("${app.admin.password-hash:}") String adminPasswordHash,
-            @Value("${SSO_SIGNING_KEY:}") String ssoKey) {
+            @Value("${SSO_SIGNING_KEY:}") String ssoKey,
+            LoginThrottle throttle) {
         this.adminUsername = adminUsername;
         this.adminPasswordHash = adminPasswordHash;
         this.ssoKey = ssoKey;
+        this.throttle = throttle;
+        int cost = adminPasswordHash.isEmpty() ? 10 : bcryptCost(adminPasswordHash);
+        this.dummyHash = new BCryptPasswordEncoder(cost)
+                .encode("no-such-account-" + java.util.UUID.randomUUID());
     }
 
     @GetMapping("/")
@@ -54,12 +68,30 @@ public class LoginController {
                         @RequestParam String password,
                         @RequestParam(required = false) String next,
                         HttpServletRequest request,
-                        HttpServletResponse response) {
+                        HttpServletResponse response,
+                        Model model) {
         String dest = safeNext(next);
-        boolean ok = !adminPasswordHash.isEmpty()
-                && username.equals(adminUsername)
-                && encoder.matches(password, adminPasswordHash);
+        // remoteAddr is the Caddy/Cloudflare hop (a single shared IP), so throttle on the real
+        // client from X-Forwarded-For — keying on the proxy IP would throttle the whole fleet,
+        // including the one legitimate user.
+        String clientIp = clientIp(request);
+
+        if (throttle.isBlocked(clientIp)) {
+            log.warn("Throttled login attempt: remoteAddr={} xff='{}'",
+                    request.getRemoteAddr(), logSafe(request.getHeader("X-Forwarded-For")));
+            response.setStatus(429);
+            model.addAttribute("next", dest);
+            model.addAttribute("throttled", true);
+            return "login";
+        }
+
+        // Always run a BCrypt comparison — against a throwaway hash when the username is unknown —
+        // so response timing never reveals whether the username exists.
+        boolean userMatch = !adminPasswordHash.isEmpty() && username.equals(adminUsername);
+        boolean passwordMatch = encoder.matches(password, userMatch ? adminPasswordHash : dummyHash);
+        boolean ok = userMatch && passwordMatch;
         if (!ok) {
+            throttle.recordFailure(clientIp);
             // This is the fleet's single password and the endpoint is public, yet nothing
             // recorded failed attempts — so a brute-force was invisible. Log it (never the
             // password) so it can be noticed / fed to a fail2ban-style jail. remoteAddr is the
@@ -67,8 +99,10 @@ public class LoginController {
             log.warn("Failed login attempt: username='{}' remoteAddr={} xff='{}'",
                     logSafe(username), request.getRemoteAddr(),
                     logSafe(request.getHeader("X-Forwarded-For")));
+            sleepQuietly(FAILED_LOGIN_DELAY_MS);
             return "redirect:/?error=1&next=" + urlEncode(dest);
         }
+        throttle.reset(clientIp);
         long exp = Instant.now().getEpochSecond() + SsoCookie.MAX_AGE_SECONDS;
         response.addHeader("Set-Cookie", setCookieHeader(
                 SsoCookie.mint(ssoKey, adminUsername, exp), SsoCookie.MAX_AGE_SECONDS, request));
@@ -104,6 +138,37 @@ public class LoginController {
                 + "; Path=/; Max-Age=" + maxAge
                 + "; HttpOnly; SameSite=Lax";
         return req.isSecure() ? c + "; Secure" : c;
+    }
+
+    // The real client behind Caddy/Cloudflare: first hop of X-Forwarded-For, else the direct peer.
+    // (XFF is client-supplied, so this is a speed-bump, not a hard identity — hence generous limits
+    // and no permanent lockout.)
+    private static String clientIp(HttpServletRequest req) {
+        String xff = req.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            int comma = xff.indexOf(',');
+            return (comma > 0 ? xff.substring(0, comma) : xff).trim();
+        }
+        return req.getRemoteAddr();
+    }
+
+    // Cost factor embedded in a "$2a$10$..." BCrypt hash, so the dummy hash matches the real one.
+    private static int bcryptCost(String hash) {
+        try {
+            String[] parts = hash.split("\\$");
+            if (parts.length >= 3) return Integer.parseInt(parts[2]);
+        } catch (RuntimeException ignored) {
+            // fall through to the encoder default
+        }
+        return 10;
+    }
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String urlEncode(String s) {

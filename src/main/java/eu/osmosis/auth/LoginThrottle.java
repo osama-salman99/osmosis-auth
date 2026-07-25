@@ -1,0 +1,77 @@
+package eu.osmosis.auth;
+
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Component;
+
+/**
+ * In-memory per-IP sliding-window throttle for POST /login.
+ *
+ * <p>This is the fleet's single public login, so cap brute-force per source IP. Deliberately:
+ * <ul>
+ *   <li>keyed on IP, <b>never</b> on username — keying on the account would let an attacker lock
+ *       out the one real user;</li>
+ *   <li>generous, and it decays on its own within {@link #WINDOW} — there is <b>no permanent
+ *       lockout</b>;</li>
+ *   <li>reset the moment a valid login succeeds from that IP.</li>
+ * </ul>
+ *
+ * <p>Reversal: delete this class and its two call sites in {@link LoginController}
+ * (the {@code isBlocked} guard and the {@code recordFailure}/{@code reset} calls).
+ */
+@Component
+public class LoginThrottle {
+
+    // Only kicks in after many rapid failures, and forgives them within minutes — a fat-fingered
+    // real user will never hit it, a scripted brute-force will.
+    static final int MAX_FAILURES = 10;
+    static final Duration WINDOW = Duration.ofMinutes(5);
+    // Cap tracked IPs so a spray of spoofed source IPs can't grow the map without bound.
+    private static final int MAX_TRACKED_IPS = 20_000;
+
+    private final Map<String, Deque<Long>> failuresByIp = new ConcurrentHashMap<>();
+
+    /** True if this IP has hit the failure cap inside the current (decaying) window. */
+    public boolean isBlocked(String ip) {
+        Deque<Long> hits = failuresByIp.get(ip);
+        if (hits == null) return false;
+        synchronized (hits) {
+            prune(hits);
+            return hits.size() >= MAX_FAILURES;
+        }
+    }
+
+    /** Record one failed attempt from this IP. */
+    public void recordFailure(String ip) {
+        if (failuresByIp.size() > MAX_TRACKED_IPS) sweep();
+        Deque<Long> hits = failuresByIp.computeIfAbsent(ip, k -> new ArrayDeque<>());
+        synchronized (hits) {
+            prune(hits);
+            hits.addLast(System.currentTimeMillis());
+        }
+    }
+
+    /** Clear this IP's history — called on a successful login so a good user always starts fresh. */
+    public void reset(String ip) {
+        failuresByIp.remove(ip);
+    }
+
+    private static void prune(Deque<Long> hits) {
+        long cutoff = System.currentTimeMillis() - WINDOW.toMillis();
+        while (!hits.isEmpty() && hits.peekFirst() < cutoff) {
+            hits.pollFirst();
+        }
+    }
+
+    private void sweep() {
+        failuresByIp.values().removeIf(hits -> {
+            synchronized (hits) {
+                prune(hits);
+                return hits.isEmpty();
+            }
+        });
+    }
+}

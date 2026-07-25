@@ -31,6 +31,7 @@
     <input id="p" name="password" type="password" autocomplete="current-password" autofocus>
     <button type="submit">Sign in</button>
     <p class="err" th:if="${error}">Wrong username or password.</p>
+    <p class="err" th:if="${throttled}">Too many attempts. Please wait a few minutes and try again.</p>
   </form>
 </body>
 </html>
