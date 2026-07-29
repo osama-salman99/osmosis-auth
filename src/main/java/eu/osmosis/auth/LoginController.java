@@ -116,7 +116,8 @@ public class LoginController {
     }
 
     // Only ever redirect back to our own domain — an unchecked `next` is an open redirect.
-    private static String safeNext(String next) {
+    // Package-private so LoginControllerSafeNextTest can pin the bypasses it must reject.
+    static String safeNext(String next) {
         if (next == null || next.isBlank()) return DEFAULT_NEXT;
         try {
             URI u = URI.create(next);
