@@ -29,10 +29,16 @@ public class LoginThrottle {
     // real user will never hit it, a scripted brute-force will.
     static final int MAX_FAILURES = 10;
     static final Duration WINDOW = Duration.ofMinutes(5);
-    // Cap tracked IPs so a spray of spoofed source IPs can't grow the map without bound.
-    private static final int MAX_TRACKED_IPS = 20_000;
+    // Cap tracked IPs so a spray of spoofed source IPs can't grow the map without bound
+    // (enforced by sweep() + evictDownToCap() in recordFailure). Package-private for the test.
+    static final int MAX_TRACKED_IPS = 20_000;
 
     private final Map<String, Deque<Long>> failuresByIp = new ConcurrentHashMap<>();
+
+    /** Number of IPs currently tracked — for the bound test only. */
+    int trackedIps() {
+        return failuresByIp.size();
+    }
 
     /** True if this IP has hit the failure cap inside the current (decaying) window. */
     public boolean isBlocked(String ip) {
@@ -46,7 +52,10 @@ public class LoginThrottle {
 
     /** Record one failed attempt from this IP. */
     public void recordFailure(String ip) {
-        if (failuresByIp.size() > MAX_TRACKED_IPS) sweep();
+        if (failuresByIp.size() >= MAX_TRACKED_IPS) {
+            sweep();            // first reclaim IPs whose failures have all decayed out of the window
+            evictDownToCap();   // then, if a *live* flood still exceeds the cap, make it a real bound
+        }
         Deque<Long> hits = failuresByIp.computeIfAbsent(ip, k -> new ArrayDeque<>());
         synchronized (hits) {
             prune(hits);
@@ -73,5 +82,20 @@ public class LoginThrottle {
                 return hits.isEmpty();
             }
         });
+    }
+
+    // sweep() only reclaims IPs whose failures have all *decayed*; a burst of more than
+    // MAX_TRACKED_IPS still-live IPs (a spoofed/botnet spray) reclaims nothing, so without
+    // this the map grew past the "cap" the field comment promises and every further failure
+    // paid an O(n) sweep. Evict arbitrary entries until back under the cap so it is a genuine
+    // bound. Dropping an IP only resets its (per-IP, 5-min, no-lockout) budget, so the cost is
+    // a marginally weaker throttle for those IPs under an attack that already needs tens of
+    // thousands of distinct source addresses (and CF-Connecting-IP is not spoofable).
+    private void evictDownToCap() {
+        var it = failuresByIp.keySet().iterator();
+        while (failuresByIp.size() >= MAX_TRACKED_IPS && it.hasNext()) {
+            it.next();
+            it.remove();
+        }
     }
 }

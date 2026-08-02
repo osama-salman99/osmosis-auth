@@ -49,6 +49,23 @@ public class LoginController {
         this.adminPasswordHash = adminPasswordHash;
         this.ssoKey = ssoKey;
         this.throttle = throttle;
+        // Fail fast on a blank signing key. Without it every *correct* login reaches
+        // SsoCookie.mint(), which throws on an empty HMAC key -> a cryptic HTTP 500
+        // ("HMAC-SHA256 unavailable") on the one service the whole fleet's SSO depends on,
+        // while valid() rejects all cookies anyway. Refusing to start turns that confusing
+        // runtime lockout into an obvious boot-time config error.
+        if (ssoKey == null || ssoKey.isBlank()) {
+            throw new IllegalStateException("SSO_SIGNING_KEY is empty -- refusing to start; "
+                    + "no osmosis_sso cookie can be signed or validated. Set it in the "
+                    + "service EnvironmentFile.");
+        }
+        // A blank hash doesn't 500, but it silently rejects every login (no credential to
+        // match) -- loudly log it so a misconfigured deploy is diagnosable, not a silent
+        // "nobody can log in".
+        if (adminPasswordHash.isBlank()) {
+            log.error("app.admin.password-hash is empty -- every login will be rejected. "
+                    + "Set the bcrypt hash or logins are disabled.");
+        }
         int cost = adminPasswordHash.isEmpty() ? 10 : bcryptCost(adminPasswordHash);
         this.dummyHash = new BCryptPasswordEncoder(cost)
                 .encode("no-such-account-" + java.util.UUID.randomUUID());

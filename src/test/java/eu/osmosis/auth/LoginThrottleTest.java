@@ -43,4 +43,16 @@ class LoginThrottleTest {
         t.reset("1.2.3.4");
         assertFalse(t.isBlocked("1.2.3.4"), "a successful login clears the IP");
     }
+
+    @Test
+    void trackedIpsStayBoundedUnderAFloodOfDistinctIps() {
+        LoginThrottle t = new LoginThrottle();
+        // A spray of far more than the cap of *live* distinct IPs (none decayed) must not grow the
+        // map past the bound -- the failure sweep() alone couldn't reclaim these (all still in-window).
+        for (int i = 0; i < LoginThrottle.MAX_TRACKED_IPS + 5_000; i++) {
+            t.recordFailure("10." + (i >> 16 & 0xff) + "." + (i >> 8 & 0xff) + "." + (i & 0xff));
+        }
+        assertTrue(t.trackedIps() <= LoginThrottle.MAX_TRACKED_IPS,
+                "map must stay bounded at the cap under a distinct-IP flood, got " + t.trackedIps());
+    }
 }
