@@ -35,7 +35,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Publish the jar's SHA-256 as an "<asset>.sha256" companion so a deployer can check
+          # the file it installs.
+          sha256sum "${{ steps.art.outputs.jar }}" | awk '{print $1}' > "${{ steps.art.outputs.jar }}.sha256"
           gh release create "${{ steps.art.outputs.tag }}" \
             "${{ steps.art.outputs.jar }}" \
+            "${{ steps.art.outputs.jar }}.sha256" \
             --title "${{ steps.art.outputs.tag }}" \
             --generate-notes
