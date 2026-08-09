@@ -2,68 +2,365 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>Sign in — example.test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#120E1A">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Sign in — osmosis</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --fg:#14161a; --muted:#6b7280; --border:#e3e6ea; --accent:#4f46e5; --accent-fg:#fff; --err:#dc2626; --shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.06); }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#171a21; --fg:#e7e9ee; --muted:#9aa1ac; --border:#262b34; --accent:#6366f1; --accent-fg:#fff; --err:#f87171; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.4); } }
-  * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; padding:24px; }
-  .card { width:100%; max-width:340px; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; box-shadow:var(--shadow); }
-  h1 { font-size:18px; margin:0 0 2px; letter-spacing:-.01em; }
-  .sub { color:var(--muted); margin:0 0 6px; font-size:13px; }
-  label { display:block; font-size:12px; color:var(--muted); margin:14px 2px 6px; }
-  /* 16px, not 15: iOS Safari force-zooms the whole page when a focused input is under 16px, and
-     the viewport has no maximum-scale to bound it, so it stays zoomed until the user pinches back. */
-  input { width:100%; padding:11px 13px; font-size:16px; color:var(--fg); background:var(--bg); border:1px solid var(--border); border-radius:10px; }
-  input:focus { outline:2px solid var(--accent); outline-offset:1px; }
-  button { width:100%; margin-top:18px; border:0; border-radius:10px; padding:12px 16px; font-size:14px; font-weight:600; background:var(--accent); color:var(--accent-fg); cursor:pointer; }
-  .err { color:var(--err); font-size:13px; margin:14px 2px 0; }
+  /* ── Atmosphere ─────────────────────────────────────────────────────────
+     The launcher at example.test is a field of coloured light with glass tiles
+     floating on it, one light per service. This is the door you get pushed
+     through on the way to any of them, so it is the same room — same night,
+     same Manrope, same glass — with one tile on it instead of seven, and the
+     light behind that tile is red.
+
+     The three sources are the launcher's own warm hues (its red-orange and
+     its Session pink) around a red of this page's own, so the door belongs to
+     the building. Everything marked "Touch:" is a departure the phone build
+     makes, matching the launcher's. */
+  :root {
+    --night: #120E1A;
+    --text:  #F1EDF7;
+    --soft:  #A79FBC;
+    --red:   #FF3E55;   /* this page's light, and the only lit thing on it */
+    --ember: #FF5A3C;   /* the launcher's red-orange */
+    --rose:  #FF4D9D;   /* launcher's Session */
+    --amber: #FFA426;   /* launcher's Media — the wait notice, not a failure */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  html { background: var(--night); }
+  body {
+    background: var(--night); color: var(--text);
+    font-family: 'Manrope', system-ui, sans-serif;
+    position: relative; overflow-x: hidden;
+    /* Touch: dvh, so hiding the iOS address bar doesn't leave the layout short
+       by exactly the height of the address bar. env() keeps content clear of
+       the notch and the home indicator under viewport-fit=cover. */
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex; flex-direction: column;
+    padding:
+      calc(clamp(22px, 5vw, 56px) + env(safe-area-inset-top))
+      calc(clamp(16px, 4vw, 44px) + env(safe-area-inset-right))
+      calc(clamp(26px, 5vw, 48px) + env(safe-area-inset-bottom))
+      calc(clamp(16px, 4vw, 44px) + env(safe-area-inset-left));
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* One page, one subject: the strong light sits behind the panel and the two
+     dimmer ones give the field somewhere to drift to.
+
+     ── The signature ──
+     On the launcher a service's colour is its state: the pip goes red when
+     something is down. Here there is one service and the whole room is its
+     light, so the room carries the state. A wrong password turns the main
+     source from red to that same down-red; a throttle turns it amber, the
+     launcher's waiting colour. You see the answer in the light before you read
+     the strip of text, and the accent — the button you are about to press
+     again — stays red throughout, because the action has not changed. */
+  .field {
+    position: fixed; inset: -25%; z-index: 0; pointer-events: none;
+    /* Seven sources at the launcher's own positions and mix levels. What makes
+       that field read as light rather than as a wash is the hue spread between
+       neighbours, so the red here is a family — orange-red through crimson to
+       magenta — cycled so no two adjacent pools share a hue. Fewer or stronger
+       sources collapse it into flat maroon. */
+    background:
+      radial-gradient(28% 32% at 24% 22%, color-mix(in srgb, var(--ember) 46%, transparent) 0%, transparent 70%),
+      radial-gradient(28% 32% at 76% 20%, color-mix(in srgb, var(--rose)  46%, transparent) 0%, transparent 70%),
+      radial-gradient(22% 26% at 16% 52%, color-mix(in srgb, var(--red)   42%, transparent) 0%, transparent 70%),
+      radial-gradient(22% 26% at 50% 50%, color-mix(in srgb, var(--ember) 34%, transparent) 0%, transparent 70%),
+      radial-gradient(22% 26% at 84% 52%, color-mix(in srgb, var(--red)   44%, transparent) 0%, transparent 70%),
+      radial-gradient(28% 32% at 24% 82%, color-mix(in srgb, var(--rose)  48%, transparent) 0%, transparent 70%),
+      radial-gradient(28% 32% at 76% 84%, color-mix(in srgb, var(--ember) 44%, transparent) 0%, transparent 70%);
+    filter: blur(46px) saturate(125%);
+    opacity: .5;
+    will-change: transform;
+    animation: drift 48s ease-in-out infinite alternate;
+  }
+  /* The state swaps the family, not one pool: a failure pulls every source to
+     the launcher's down-red, a throttle to its waiting amber. */
+  .field.fail { --red: var(--ember); --rose: #FF7A46; opacity: .56; }
+  .field.wait { --red: var(--amber); --rose: #FFC24D; --ember: #FFB020; opacity: .42; }
+  @keyframes drift {
+    from { transform: translate3d(-2%, -1%, 0) scale(1.02); }
+    to   { transform: translate3d(3%, 2%, 0) scale(1.1); }
+  }
+  /* Nothing should animate in a tab you are not looking at. */
+  .field.rest { animation-play-state: paused; }
+
+  .wrap {
+    position: relative; z-index: 1;
+    max-width: 420px; width: 100%;
+    margin: auto;               /* centred in the column, footer stays on the floor */
+  }
+
+  header { margin-bottom: clamp(18px, 3.4vw, 28px); }
+  .mark { font-size: clamp(26px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; margin: 0; }
+  .tag { margin: 6px 0 0; font-size: clamp(13px, 2vw, 15px); font-weight: 300; color: var(--soft); }
+
+  /* ── the one tile ── */
+  .panel {
+    position: relative; isolation: isolate; overflow: hidden;
+    display: flex; flex-direction: column;
+    padding: clamp(18px, 3.4vw, 26px);
+    border-radius: 20px;
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.10);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    transition: border-color 320ms ease, background 320ms ease;
+  }
+  /* Its own light, held behind the glass, the way each launcher tile carries its
+     service's colour. The lift on focus is small on purpose: the password field
+     is autofocused, so the lit state is what you actually arrive to — the two
+     values are near neighbours, not a before-and-after. */
+  .panel::before {
+    content: ''; position: absolute; z-index: -1; inset: -40%;
+    background: radial-gradient(50% 50% at 30% 110%, var(--red) 0%, transparent 68%);
+    opacity: .18; transition: opacity 320ms ease;
+  }
+  .panel:focus-within::before { opacity: .32; }
+  .panel:focus-within {
+    border-color: color-mix(in srgb, var(--red) 45%, transparent);
+    background: rgba(255,255,255,.075);
+  }
+
+  .label {
+    font-size: 10px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--soft);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .pip {
+    width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: var(--red); box-shadow: 0 0 8px var(--red);
+  }
+
+  label {
+    display: block;
+    font-size: 12px; font-weight: 500; letter-spacing: .01em;
+    color: var(--soft);
+    margin: 18px 0 7px;
+  }
+
+  /* 16px, not smaller: iOS Safari force-zooms the page when a focused input is
+     under 16px, and the viewport sets no maximum-scale to bound it, so it stays
+     zoomed until the user pinches back. */
+  input[type=text], input[type=password] {
+    width: 100%; height: 48px; padding: 0 14px;
+    font-family: inherit; font-size: 16px; font-weight: 500;
+    color: var(--text);
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px;
+    outline: none;
+    transition: border-color 220ms ease, background 220ms ease, box-shadow 220ms ease;
+  }
+  input::placeholder { color: var(--soft); font-weight: 300; }
+  input[type=text]:focus, input[type=password]:focus {
+    border-color: color-mix(in srgb, var(--red) 65%, transparent);
+    background: rgba(255,255,255,.07);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 14%, transparent);
+  }
+  /* Chrome paints autofilled fields a solid pale yellow-white, which on this
+     page reads as two lit slabs in the middle of the glass. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text);
+    -webkit-box-shadow: inset 0 0 0 1000px #1C1628;
+    caret-color: var(--text);
+  }
+
+  button {
+    width: 100%; height: 48px; margin-top: 22px;
+    border: 1px solid color-mix(in srgb, var(--red) 70%, transparent);
+    border-radius: 14px;
+    font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: -.01em;
+    color: var(--text);
+    background: color-mix(in srgb, var(--red) 82%, #7A0C1C);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 220ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2,.8,.3,1);
+  }
+  button:hover, button:focus-visible {
+    background: var(--red);
+    box-shadow: 0 0 26px color-mix(in srgb, var(--red) 45%, transparent);
+    transform: translateY(-1px);
+    outline: none;
+  }
+  button:focus-visible { border-color: var(--text); }
+  /* Touch: a finger has no hover, so the press carries the feedback. */
+  button:active { transform: scale(.985); transition-duration: 90ms; }
+
+  /* ── notices ──
+     Red is this page's own colour now, so a red line of text would read as
+     brand rather than as a problem. These are lit strips with a left edge — a
+     shape nothing else on the page has — and the two conditions differ in hue
+     as well: a wrong password is something you fix, a throttle is something you
+     wait out. They sit above the fields, where you read before typing again. */
+  .note {
+    display: flex; align-items: flex-start; gap: 9px;
+    margin-top: 16px; padding: 11px 13px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    border-left-width: 3px;
+    font-size: 13px; font-weight: 500; line-height: 1.45;
+  }
+  .note svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+  .note.err {
+    color: color-mix(in srgb, var(--ember) 70%, var(--text));
+    background: color-mix(in srgb, var(--ember) 14%, transparent);
+    border-color: color-mix(in srgb, var(--ember) 34%, transparent);
+    border-left-color: var(--ember);
+  }
+  .note.wait {
+    color: color-mix(in srgb, var(--amber) 70%, var(--text));
+    background: color-mix(in srgb, var(--amber) 13%, transparent);
+    border-color: color-mix(in srgb, var(--amber) 30%, transparent);
+    border-left-color: var(--amber);
+  }
+
+  footer {
+    position: relative; z-index: 1;
+    max-width: 420px; width: 100%;
+    margin: clamp(22px, 4vw, 36px) auto 0;
+    display: flex; justify-content: space-between; gap: 12px;
+    font-size: 12px; font-weight: 300; color: var(--soft);
+  }
+  footer .where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Touch: seven backdrop-filtered layers over an animating backdrop is the one
+     genuinely expensive thing on the launcher; there is only one here, but the
+     same reasoning applies on a phone, and the field behind is already soft. */
+  @media (hover: none) {
+    .panel::before { opacity: .3; }
+    .panel {
+      -webkit-backdrop-filter: none; backdrop-filter: none;
+      background: rgba(28,22,40,.42);
+      border-color: rgba(255,255,255,.13);
+    }
+    .panel:focus-within { background: rgba(38,30,54,.52); }
+  }
+
+  /* Touch: a phone turned sideways has width but no height. */
+  @media (max-width: 759px) and (max-height: 560px) {
+    body { padding-top: calc(14px + env(safe-area-inset-top)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+    header { margin-bottom: 12px; }
+    .mark { font-size: 24px; }
+    .tag { font-size: 12px; }
+    label { margin-top: 12px; }
+    footer { margin-top: 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .field { animation: none; }
+    button { transition: background 220ms ease; }
+    button:hover, button:focus-visible, button:active { transform: none; }
+  }
 </style>
 </head>
 <body>
-  <form class="card" method="post" action="/login">
-    <h1>example.test</h1>
-    <p class="sub">Sign in to continue.</p>
-    <input type="hidden" name="next" th:value="${next}">
+
+<div class="field" id="field" th:classappend="${error} ? 'fail' : (${throttled} ? 'wait' : '')"></div>
+
+<div class="wrap">
+  <header>
+    <h1 class="mark">osmosis</h1>
+    <p class="tag">One sign-in for everything here.</p>
+  </header>
+
+  <form class="panel" method="post" action="/login">
+    <span class="label"><span class="pip"></span>Sign in</span>
+
+    <p class="note err" role="alert" th:if="${error}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path>
+      </svg>
+      <span>That username and password don't match. Try again.</span>
+    </p>
+    <p class="note wait" role="alert" th:if="${throttled}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
+      </svg>
+      <span>Too many attempts. Wait a few minutes, then sign in again.</span>
+    </p>
+
+    <input type="hidden" id="next" name="next" th:value="${next}">
+
     <label for="u">Username</label>
-    <input id="u" name="username" type="text" autocomplete="username" value="">
+    <input id="u" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" value="">
+
     <label for="p">Password</label>
     <input id="p" name="password" type="password" autocomplete="current-password" autofocus>
-    <button type="submit">Sign in</button>
-    <p class="err" th:if="${error}">Wrong username or password.</p>
-    <p class="err" th:if="${throttled}">Too many attempts. Please wait a few minutes and try again.</p>
-  </form>
 
-  <!-- Build-version badge: white chip pinned bottom-left; green if this tab is
-       on the latest build, red if a newer build is running (stale cache). -->
-  <style>
-    #osmosis-ver{position:fixed;left:0;bottom:0;z-index:2147483000;padding:2px 5px;border-top-right-radius:4px;background:#fff;border-top:1px solid rgba(0,0,0,.12);border-right:1px solid rgba(0,0,0,.12);box-shadow:0 -1px 3px rgba(0,0,0,.06);font:600 10px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:#1a7f37;user-select:none;pointer-events:none}
-    #osmosis-ver.stale{color:#d1242f}
-  </style>
-  <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
-  <script>
-    (function () {
-      var el = document.getElementById('osmosis-ver');
-      var BAKED = el.textContent.trim();
-      el.title = 'Version ' + BAKED;
-      function check() {
-        fetch('/version', { cache: 'no-store' })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (d) {
-            if (!d || !d.version) return;
-            var stale = d.version !== BAKED;
-            el.classList.toggle('stale', stale);
-            el.title = stale
-              ? 'Running ' + d.version + '; this tab has cached ' + BAKED + '. Reload to update.'
-              : 'Version ' + BAKED + ' (latest)';
-          })
-          .catch(function () {});
-      }
-      check();
-      setInterval(check, 60000);
-    })();
-  </script>
+    <button type="submit">Sign in</button>
+  </form>
+</div>
+
+<footer>
+  <span class="where" id="where">Sign in to continue</span>
+  <span>One VPS</span>
+</footer>
+
+<script>
+/* Name where signing in will take you, so a login you did not ask for explains
+   itself. Rendered as text from a parsed URL, and only for an example.test host —
+   never as markup, and never for somewhere we don't own. */
+(function () {
+  var next = document.getElementById('next');
+  if (!next || !next.value) return;
+  try {
+    var u = new URL(next.value, window.location.origin);
+    if (u.hostname !== 'example.test' && !/\.example\.test$/.test(u.hostname)) return;
+    var name = u.hostname === 'example.test'
+      ? 'example.test'
+      : u.hostname.replace(/\.example\.test$/, '');
+    document.getElementById('where').textContent = 'Continuing to ' + name;
+  } catch (e) {}
+})();
+
+/* The launcher pauses its drift in a hidden tab; so does this. */
+(function () {
+  var field = document.getElementById('field');
+  document.addEventListener('visibilitychange', function () {
+    field.classList.toggle('rest', document.hidden);
+  });
+})();
+</script>
+
+<!-- Build-version badge: chip pinned bottom-left; green if this tab is on the
+     latest build, red if a newer build is running (stale cache). This page is
+     dark whatever the OS says, so the chip is too. -->
+<style>#osmosis-ver{position:fixed;left:0;bottom:0;z-index:2147483000;padding:2px 5px;border-top-right-radius:4px;background:#1A1426;border-top:1px solid rgba(255,255,255,.14);border-right:1px solid rgba(255,255,255,.14);font:600 10px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:#3FB950;user-select:none;pointer-events:none;margin-bottom:env(safe-area-inset-bottom)}#osmosis-ver.stale{color:#F87171}</style>
+<div id="osmosis-ver">@OSMOSIS_VERSION@</div>
+<script>
+  (function () {
+    var el = document.getElementById('osmosis-ver');
+    var BAKED = el.textContent.trim();
+    el.title = 'Version ' + BAKED;
+    function check() {
+      fetch('/version', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.version) return;
+          var stale = d.version !== BAKED;
+          el.classList.toggle('stale', stale);
+          el.title = stale
+            ? 'Running ' + d.version + '; this tab has cached ' + BAKED + '. Reload to update.'
+            : 'Version ' + BAKED + ' (latest)';
+        })
+        .catch(function () {});
+    }
+    check();
+    setInterval(check, 60000);
+  })();
+</script>
 </body>
 </html>
