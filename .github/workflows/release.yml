@@ -14,6 +14,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The libraries are fetched over https. While one is still private, a deploy key for it
+      # (secret <NAME>_DEPLOY_KEY, e.g. AUTH_CORE_DEPLOY_KEY) fetches it over ssh instead.
+      - name: Fetch submodules
+        env:
+          VERSION_CORE_DEPLOY_KEY: ${{ secrets.VERSION_CORE_DEPLOY_KEY }}
+        run: |
+          git submodule init
+          keys=$(mktemp -d)
+          for lib in version-core; do
+            var=$(echo "$lib" | tr 'a-z-' 'A-Z_')_DEPLOY_KEY
+            key=${!var}
+            if [ -n "$key" ]; then
+              printf '%s\n' "$key" > "$keys/$lib"
+              chmod 600 "$keys/$lib"
+              git config "submodule.$lib.url" "git@github.com:$GITHUB_REPOSITORY_OWNER/$lib"
+              GIT_SSH_COMMAND="ssh -i $keys/$lib -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+                git submodule update --recursive "$lib"
+            else
+              git submodule update --recursive "$lib"
+            fi
+          done
+          rm -rf "$keys"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

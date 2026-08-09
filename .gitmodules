@@ -1,0 +1,3 @@
+[submodule "version-core"]
+	path = version-core
+	url = git@github.com:osama-salman99/version-core

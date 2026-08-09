@@ -20,6 +20,7 @@ repositories {
 }
 
 dependencies {
+    implementation project(':version-core')
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
     // Just the BCrypt encoder — not the full security starter (we own the login flow).
