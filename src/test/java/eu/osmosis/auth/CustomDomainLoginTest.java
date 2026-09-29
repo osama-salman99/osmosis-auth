@@ -1,0 +1,74 @@
+package eu.osmosis.auth;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * The login run under someone else's domain (OSMOSIS_AUTH_DOMAIN=example.org). The cookie must be
+ * shared with that domain's hosts, and ?next must accept them and refuse everything else —
+ * including example.test, which is somebody else's site from there.
+ */
+@SpringBootTest(properties = "osmosis.auth.domain=example.org")
+@AutoConfigureMockMvc
+class CustomDomainLoginTest {
+
+    @DynamicPropertySource
+    static void login(DynamicPropertyRegistry r) {
+        TestLogin.register(r);
+    }
+
+    @Autowired
+    MockMvc mvc;
+
+    @Test
+    void keepsNextForHostsUnderTheDomain() throws Exception {
+        mvc.perform(get("/").param("next", "https://app.example.org/x?y=1"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("next", "https://app.example.org/x?y=1"))
+                .andExpect(content().string(containsString("data-domain=\"example.org\"")));
+    }
+
+    @Test
+    void refusesNextAnywhereElse() throws Exception {
+        mvc.perform(get("/").param("next", "https://example.test/"))
+                .andExpect(model().attribute("next", "https://example.org/"));
+        mvc.perform(get("/").param("next", "https://example.org.evil.com/"))
+                .andExpect(model().attribute("next", "https://example.org/"));
+        mvc.perform(get("/"))
+                .andExpect(model().attribute("next", "https://example.org/"));
+    }
+
+    @Test
+    void loginSharesTheCookieWithEveryHostUnderTheDomain() throws Exception {
+        mvc.perform(post("/login")
+                        .param("username", TestLogin.USERNAME)
+                        .param("password", TestLogin.PASSWORD)
+                        .param("next", "https://app.example.org/x"))
+                .andExpect(redirectedUrl("https://app.example.org/x"))
+                .andExpect(cookie().domain(SsoCookie.NAME, ".example.org"))
+                .andExpect(cookie().maxAge(SsoCookie.NAME, SsoCookie.MAX_AGE_SECONDS))
+                .andExpect(cookie().httpOnly(SsoCookie.NAME, true));
+    }
+
+    @Test
+    void logoutClearsTheCookieOnTheSameDomain() throws Exception {
+        mvc.perform(get("/logout"))
+                .andExpect(redirectedUrl("/?next=https%3A%2F%2Fexample.org%2F"))
+                .andExpect(cookie().maxAge(SsoCookie.NAME, 0))
+                .andExpect(cookie().domain(SsoCookie.NAME, ".example.org"));
+    }
+}

@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,18 +14,19 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * The whole service: show a login form, verify the password once, mint the shared osmosis_sso cookie
- * on .example.test, and bounce back to wherever the user was headed.
+ * for every host under the domain (.example.test here), and bounce back to wherever the user was
+ * headed.
  */
 @Controller
 public class LoginController {
 
     private static final Logger log = LoggerFactory.getLogger(LoginController.class);
-    private static final String DEFAULT_NEXT = "https://example.test/";
 
     // A modest pause on every failed attempt: slows scripted brute-force without annoying a real
     // user who fat-fingers their password once.
@@ -33,6 +35,9 @@ public class LoginController {
     private final String adminUsername;
     private final String adminPasswordHash;
     private final String ssoKey;
+    private final String domain;
+    private final String homeUrl;
+    private final String clientIpHeader;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final LoginThrottle throttle;
     // A valid throwaway hash we verify against when the username is unknown, so BCrypt runs on
@@ -44,10 +49,22 @@ public class LoginController {
             @Value("${app.admin.username:}") String adminUsername,
             @Value("${app.admin.password-hash:}") String adminPasswordHash,
             @Value("${SSO_SIGNING_KEY:}") String ssoKey,
+            // The domain every service lives under (OSMOSIS_AUTH_DOMAIN): the cookie is shared by
+            // all of its hosts, and only they are allowed as ?next.
+            @Value("${osmosis.auth.domain:" + SsoCookie.DEFAULT_DOMAIN + "}") String domain,
+            // Where a login with nowhere else to go lands (OSMOSIS_AUTH_HOME_URL); https://<domain>/
+            // when unset.
+            @Value("${osmosis.auth.home-url:}") String homeUrl,
+            // The header that carries the visitor's real IP (OSMOSIS_AUTH_CLIENT_IP_HEADER) — see
+            // clientIp() for why nothing is trusted by default.
+            @Value("${osmosis.auth.client-ip-header:}") String clientIpHeader,
             LoginThrottle throttle) {
         this.adminUsername = adminUsername;
         this.adminPasswordHash = adminPasswordHash;
         this.ssoKey = ssoKey;
+        this.domain = SsoCookie.siteDomain(domain);
+        this.homeUrl = homeUrl == null ? "" : homeUrl.trim();
+        this.clientIpHeader = clientIpHeader == null ? "" : clientIpHeader.trim();
         this.throttle = throttle;
         // Fail fast on a blank signing key. Without it every *correct* login reaches
         // SsoCookie.mint(), which throws on an empty HMAC key -> a cryptic HTTP 500
@@ -71,11 +88,17 @@ public class LoginController {
                 .encode("no-such-account-" + java.util.UUID.randomUUID());
     }
 
+    // The login page names where signing in will take you, but only for a host under this domain.
+    @ModelAttribute("domain")
+    public String domain() {
+        return domain;
+    }
+
     @GetMapping("/")
     public String form(@RequestParam(required = false) String next,
                        @RequestParam(required = false) String error,
                        Model model) {
-        model.addAttribute("next", safeNext(next));
+        model.addAttribute("next", checkedNext(next));
         model.addAttribute("error", error != null);
         return "login";
     }
@@ -87,10 +110,10 @@ public class LoginController {
                         HttpServletRequest request,
                         HttpServletResponse response,
                         Model model) {
-        String dest = safeNext(next);
-        // remoteAddr is a Cloudflare edge IP that rotates per request, so throttle on the real
-        // visitor from CF-Connecting-IP — keying on the rotating proxy hop would never accumulate,
-        // and could throttle unrelated users sharing an edge node.
+        String dest = checkedNext(next);
+        // Throttle on the real visitor, not the proxy hop: here remoteAddr is a Cloudflare edge IP
+        // that rotates per request, so keying on it would never accumulate, and could throttle
+        // unrelated users sharing an edge node.
         String clientIp = clientIp(request);
 
         if (throttle.isBlocked(clientIp)) {
@@ -112,7 +135,7 @@ public class LoginController {
             // This is the fleet's single password and the endpoint is public, yet nothing
             // recorded failed attempts — so a brute-force was invisible. Log it (never the
             // password) so it can be noticed / fed to a fail2ban-style jail. clientIp is the real
-            // visitor (CF-Connecting-IP); remoteAddr is only the Cloudflare edge hop.
+            // visitor; remoteAddr is only the proxy hop in front of us.
             log.warn("Failed login attempt: username='{}' clientIp={} remoteAddr={}",
                     logSafe(username), logSafe(clientIp), request.getRemoteAddr());
             sleepQuietly(FAILED_LOGIN_DELAY_MS);
@@ -129,41 +152,64 @@ public class LoginController {
     public String logout(@RequestParam(required = false) String next,
                          HttpServletRequest request, HttpServletResponse response) {
         response.addHeader("Set-Cookie", setCookieHeader("", 0, request));
-        return "redirect:/?next=" + urlEncode(safeNext(next));
+        return "redirect:/?next=" + urlEncode(checkedNext(next));
+    }
+
+    // safeNext for this service's own domain and home.
+    private String checkedNext(String next) {
+        return safeNext(next, domain, homeUrl);
+    }
+
+    /** {@link #safeNext(String, String, String)} for this fleet's own domain. */
+    static String safeNext(String next) {
+        return safeNext(next, SsoCookie.DEFAULT_DOMAIN, "");
     }
 
     // Only ever redirect back to our own domain — an unchecked `next` is an open redirect.
     // Package-private so LoginControllerSafeNextTest can pin the bypasses it must reject.
-    static String safeNext(String next) {
-        if (next == null || next.isBlank()) return DEFAULT_NEXT;
+    static String safeNext(String next, String domain, String homeUrl) {
+        String d = SsoCookie.siteDomain(domain);
+        // A local setup (localhost, an IP) has no certificate, so plain http is allowed there — and
+        // only there, and only for that exact host.
+        boolean local = SsoCookie.isHostOnly(d);
+        String fallback = (homeUrl == null || homeUrl.isBlank())
+                ? (local ? "http://" : "https://") + d + "/" : homeUrl.trim();
+        if (next == null || next.isBlank()) return fallback;
         try {
             URI u = URI.create(next);
             String host = u.getHost();
-            if ("https".equals(u.getScheme()) && host != null
-                    && (host.equals("example.test") || host.endsWith(".example.test"))) {
-                return next;
+            boolean schemeOk = "https".equals(u.getScheme()) || (local && "http".equals(u.getScheme()));
+            if (schemeOk && host != null) {
+                String h = host.toLowerCase(Locale.ROOT);
+                if (h.equals(d) || (!local && h.endsWith("." + d))) {
+                    return next;
+                }
             }
         } catch (IllegalArgumentException ignored) {
             // fall through to the default
         }
-        return DEFAULT_NEXT;
+        return fallback;
     }
 
-    private static String setCookieHeader(String value, int maxAge, HttpServletRequest req) {
+    private String setCookieHeader(String value, int maxAge, HttpServletRequest req) {
         String c = SsoCookie.NAME + "=" + value
-                + "; Domain=" + SsoCookie.DOMAIN
+                + SsoCookie.domainAttribute(domain)
                 + "; Path=/; Max-Age=" + maxAge
                 + "; HttpOnly; SameSite=Lax";
         return req.isSecure() ? c + "; Secure" : c;
     }
 
-    // The real visitor. DNS is Cloudflare-proxied, so Cloudflare sets CF-Connecting-IP to the
-    // actual client and overwrites any client-supplied value — present and unspoofable from
-    // outside. Fall back to the first X-Forwarded-For hop, then the direct peer (a rotating
-    // Cloudflare edge IP in practice), so the throttle degrades safely if the header ever changes.
-    private static String clientIp(HttpServletRequest req) {
-        String cf = req.getHeader("CF-Connecting-IP");
-        if (cf != null && !cf.isBlank()) return cf.trim();
+    // The real visitor, for the throttle. Only a header that the proxy in front always overwrites
+    // can be believed: one it merely passes along says whatever the visitor typed, and a
+    // brute-force would hand the throttle a fresh "IP" on every attempt. So which header to trust
+    // is configuration — CF-Connecting-IP here, where DNS is Cloudflare-proxied and Cloudflare
+    // overwrites it — and without one we fall back to the first X-Forwarded-For hop (which Caddy
+    // resets itself), then the direct peer.
+    String clientIp(HttpServletRequest req) {
+        if (!clientIpHeader.isEmpty()) {
+            String v = req.getHeader(clientIpHeader);
+            if (v != null && !v.isBlank()) return v.trim();
+        }
         String xff = req.getHeader("X-Forwarded-For");
         if (xff != null && !xff.isBlank()) {
             int comma = xff.indexOf(',');
