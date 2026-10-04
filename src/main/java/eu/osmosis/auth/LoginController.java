@@ -13,6 +13,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,6 +42,7 @@ public class LoginController {
     private final String domain;
     private final String homeUrl;
     private final String clientIpHeader;
+    private final String loginUrl;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final LoginThrottle throttle;
     // A valid throwaway hash we verify against when the username is unknown, so BCrypt runs on
@@ -58,6 +63,9 @@ public class LoginController {
             // The header that carries the visitor's real IP (OSMOSIS_AUTH_CLIENT_IP_HEADER) — see
             // clientIp() for why nothing is trusted by default.
             @Value("${osmosis.auth.client-ip-header:}") String clientIpHeader,
+            // This login page's own address (OSMOSIS_AUTH_LOGIN_URL), for /verify's redirect;
+            // https://auth.<domain>/ when unset.
+            @Value("${osmosis.auth.login-url:}") String loginUrl,
             LoginThrottle throttle) {
         this.adminUsername = adminUsername;
         this.adminPasswordHash = adminPasswordHash;
@@ -65,6 +73,8 @@ public class LoginController {
         this.domain = SsoCookie.siteDomain(domain);
         this.homeUrl = homeUrl == null ? "" : homeUrl.trim();
         this.clientIpHeader = clientIpHeader == null ? "" : clientIpHeader.trim();
+        this.loginUrl = (loginUrl == null || loginUrl.isBlank())
+                ? "https://auth." + this.domain + "/" : loginUrl.trim();
         this.throttle = throttle;
         // Fail fast on a blank signing key. Without it every *correct* login reaches
         // SsoCookie.mint(), which throws on an empty HMAC key -> a cryptic HTTP 500
@@ -153,6 +163,28 @@ public class LoginController {
                          HttpServletRequest request, HttpServletResponse response) {
         response.addHeader("Set-Cookie", setCookieHeader("", 0, request));
         return "redirect:/?next=" + urlEncode(checkedNext(next));
+    }
+
+    /**
+     * For a site with no app of its own to check the cookie (the static notes.example.test): Caddy's
+     * forward_auth asks this before serving each request. 204 lets the request through; anything
+     * else Caddy hands straight to the browser — here a redirect to the login page that returns to
+     * the page asked for. Caddy forwards that page as X-Forwarded-Host (which the forwarded-header
+     * handling turns into this request's host) plus X-Forwarded-Uri.
+     */
+    @GetMapping("/verify")
+    public ResponseEntity<Void> verify(@CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                                       HttpServletRequest request) {
+        if (SsoCookie.valid(ssoKey, cookie, Instant.now().getEpochSecond())) {
+            return ResponseEntity.noContent().build();
+        }
+        String uri = request.getHeader("X-Forwarded-Uri");
+        if (uri == null || !uri.startsWith("/") || uri.startsWith("//")) uri = "/";
+        String page = request.getScheme() + "://" + request.getServerName() + uri;
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .header(HttpHeaders.LOCATION, loginUrl + "?next=" + urlEncode(checkedNext(page)))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .build();
     }
 
     // safeNext for this service's own domain and home.

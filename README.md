@@ -26,6 +26,7 @@ See [`.env.example`](.env.example).
 | `OSMOSIS_AUTH_DOMAIN` | | The domain the services live under. Default `example.test`. `localhost` (or an IP address) for everything on one machine: plain http is then allowed and the cookie is kept to that one host. |
 | `OSMOSIS_AUTH_HOME_URL` | | Where a login with nowhere else to go lands. Default `https://<domain>/`. |
 | `OSMOSIS_AUTH_CLIENT_IP_HEADER` | | A header the proxy in front always overwrites with the visitor's real IP (`CF-Connecting-IP` behind Cloudflare). Used to throttle password guessing per visitor. Unset, the first `X-Forwarded-For` address is used. |
+| `OSMOSIS_AUTH_LOGIN_URL` | | This login page's own address, where `/verify` sends a visitor without a valid cookie. Default `https://auth.<domain>/`. |
 | `SERVER_ADDRESS`, `SERVER_PORT` | | Where it listens. Default `127.0.0.1:8210`; the Docker image listens on every interface. |
 
 ## Running it
@@ -58,6 +59,24 @@ Run the login and the services on `localhost` on different ports. Set `OSMOSIS_A
 here and in every service, point the services at the login with `OSMOSIS_AUTH_URL=http://localhost:8210/`,
 and set `OSMOSIS_AUTH_HOME_URL` to the service to land on. Browsers send a localhost cookie to every
 port, so one login covers all of them.
+
+## Sites with no app of their own
+
+A plain static site can't check the cookie itself, so the proxy asks the login first. `GET /verify`
+answers 204 when the visitor's cookie is good, and otherwise a redirect to the login page that comes
+back to the page they asked for. With Caddy:
+
+```caddy
+static.example.org {
+	forward_auth 127.0.0.1:8210 {
+		uri /verify
+	}
+	root * /var/www/static
+	file_server
+}
+```
+
+Caddy lets the request through on the 204 and hands anything else (the redirect) to the browser.
 
 ## The cookie
 
