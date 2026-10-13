@@ -171,11 +171,23 @@
   /* Chrome paints autofilled fields a solid pale yellow-white, which on this
      page reads as two lit slabs in the middle of the glass. */
   input:-webkit-autofill,
-  input:-webkit-autofill:hover,
   input:-webkit-autofill:focus {
     -webkit-text-fill-color: var(--text);
     -webkit-box-shadow: inset 0 0 0 1000px #1C1628;
     caret-color: var(--text);
+  }
+  @media (hover: hover) and (pointer: fine) {
+      input:-webkit-autofill:hover {
+        -webkit-text-fill-color: var(--text);
+        -webkit-box-shadow: inset 0 0 0 1000px #1C1628;
+        caret-color: var(--text);
+      }
+  }
+  input:-webkit-autofill:active {
+    -webkit-text-fill-color: var(--text);
+    -webkit-box-shadow: inset 0 0 0 1000px #1C1628;
+    caret-color: var(--text);
+      transition-duration: 60ms;
   }
 
   button {
@@ -189,11 +201,26 @@
     touch-action: manipulation;
     transition: background 220ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2,.8,.3,1);
   }
-  button:hover, button:focus-visible {
+  button:focus-visible {
     background: var(--red);
     box-shadow: 0 0 26px color-mix(in srgb, var(--red) 45%, transparent);
     transform: translateY(-1px);
     outline: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+      button:hover {
+        background: var(--red);
+        box-shadow: 0 0 26px color-mix(in srgb, var(--red) 45%, transparent);
+        transform: translateY(-1px);
+        outline: none;
+      }
+  }
+  button:active {
+    background: var(--red);
+    box-shadow: 0 0 26px color-mix(in srgb, var(--red) 45%, transparent);
+    transform: translateY(-1px);
+    outline: none;
+      transition-duration: 60ms;
   }
   button:focus-visible { border-color: var(--text); }
   /* Touch: a finger has no hover, so the press carries the feedback. */
@@ -262,7 +289,11 @@
   @media (prefers-reduced-motion: reduce) {
     .field { animation: none; }
     button { transition: background 220ms ease; }
-    button:hover, button:focus-visible, button:active { transform: none; }
+    button:focus-visible,
+    button:active { transform: none; }
+    @media (hover: hover) and (pointer: fine) {
+        button:hover { transform: none; }
+    }
   }
 </style>
 </head>
@@ -361,6 +392,10 @@
     check();
     setInterval(check, 60000);
   })();
+</script>
+<script>
+  // iOS Safari only applies :active (the pressed look) once some touch listener exists.
+  document.addEventListener('touchstart', function () {}, { passive: true });
 </script>
 </body>
 </html>
