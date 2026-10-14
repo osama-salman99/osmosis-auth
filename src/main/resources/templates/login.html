@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#120E1A">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Sign in</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -31,6 +32,36 @@
     --ember: #FF5A3C;   /* the launcher's red-orange */
     --rose:  #FF4D9D;   /* launcher's Session */
     --amber: #FFA426;   /* launcher's Media — the wait notice, not a failure */
+    /* Glass and the lines and faint fills on it: white light on the night, ink
+       on the morning, so one stylesheet serves both. */
+    --lift: 255,255,255;
+    --glass: rgba(255,255,255,.045);
+    --glass-hi: rgba(255,255,255,.075);
+    --glass-touch: rgba(28,22,40,.42);
+    --glass-touch-hi: rgba(38,30,54,.52);
+    --autofill: #1C1628;
+    --field-opacity: .5;
+    --err-ink: color-mix(in srgb, var(--ember) 70%, var(--text));
+    --wait-ink: color-mix(in srgb, var(--amber) 70%, var(--text));
+    color-scheme: light dark;
+  }
+  /* When the phone is set to light, the same room by day: a pale lilac floor,
+     white glass, ink for text and lines, and the same red light, quieter. */
+  @media (prefers-color-scheme: light) {
+    :root {
+      --night: #F5F1FA;
+      --text:  #1E1729;
+      --soft:  #625A73;
+      --lift: 50,25,80;
+      --glass: rgba(255,255,255,.58);
+      --glass-hi: rgba(255,255,255,.78);
+      --glass-touch: rgba(255,255,255,.66);
+      --glass-touch-hi: rgba(255,255,255,.82);
+      --autofill: #FFFFFF;
+      --field-opacity: .36;
+      --err-ink: #B02A1A;
+      --wait-ink: #8A4A00;
+    }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -80,7 +111,7 @@
       radial-gradient(28% 32% at 24% 82%, color-mix(in srgb, var(--rose)  48%, transparent) 0%, transparent 70%),
       radial-gradient(28% 32% at 76% 84%, color-mix(in srgb, var(--ember) 44%, transparent) 0%, transparent 70%);
     filter: blur(46px) saturate(125%);
-    opacity: .5;
+    opacity: var(--field-opacity);
     will-change: transform;
     animation: drift 48s ease-in-out infinite alternate;
   }
@@ -111,8 +142,8 @@
     display: flex; flex-direction: column;
     padding: clamp(18px, 3.4vw, 26px);
     border-radius: 20px;
-    background: rgba(255,255,255,.045);
-    border: 1px solid rgba(255,255,255,.10);
+    background: var(--glass);
+    border: 1px solid rgba(var(--lift),.10);
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     backdrop-filter: blur(18px) saturate(160%);
     transition: border-color 320ms ease, background 320ms ease;
@@ -129,7 +160,7 @@
   .panel:focus-within::before { opacity: .32; }
   .panel:focus-within {
     border-color: color-mix(in srgb, var(--red) 45%, transparent);
-    background: rgba(255,255,255,.075);
+    background: var(--glass-hi);
   }
 
   .label {
@@ -156,8 +187,8 @@
     width: 100%; height: 48px; padding: 0 14px;
     font-family: inherit; font-size: 16px; font-weight: 500;
     color: var(--text);
-    background: rgba(255,255,255,.045);
-    border: 1px solid rgba(255,255,255,.12);
+    background: var(--glass);
+    border: 1px solid rgba(var(--lift),.12);
     border-radius: 14px;
     outline: none;
     transition: border-color 220ms ease, background 220ms ease, box-shadow 220ms ease;
@@ -165,7 +196,7 @@
   input::placeholder { color: var(--soft); font-weight: 300; }
   input[type=text]:focus, input[type=password]:focus {
     border-color: color-mix(in srgb, var(--red) 65%, transparent);
-    background: rgba(255,255,255,.07);
+    background: var(--glass-hi);
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 14%, transparent);
   }
   /* Chrome paints autofilled fields a solid pale yellow-white, which on this
@@ -173,19 +204,19 @@
   input:-webkit-autofill,
   input:-webkit-autofill:focus {
     -webkit-text-fill-color: var(--text);
-    -webkit-box-shadow: inset 0 0 0 1000px #1C1628;
+    -webkit-box-shadow: inset 0 0 0 1000px var(--autofill);
     caret-color: var(--text);
   }
   @media (hover: hover) and (pointer: fine) {
       input:-webkit-autofill:hover {
         -webkit-text-fill-color: var(--text);
-        -webkit-box-shadow: inset 0 0 0 1000px #1C1628;
+        -webkit-box-shadow: inset 0 0 0 1000px var(--autofill);
         caret-color: var(--text);
       }
   }
   input:-webkit-autofill:active {
     -webkit-text-fill-color: var(--text);
-    -webkit-box-shadow: inset 0 0 0 1000px #1C1628;
+    -webkit-box-shadow: inset 0 0 0 1000px var(--autofill);
     caret-color: var(--text);
       transition-duration: 60ms;
   }
@@ -195,7 +226,7 @@
     border: 1px solid color-mix(in srgb, var(--red) 70%, transparent);
     border-radius: 14px;
     font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: -.01em;
-    color: var(--text);
+    color: #F1EDF7;
     background: color-mix(in srgb, var(--red) 82%, #7A0C1C);
     cursor: pointer;
     touch-action: manipulation;
@@ -242,13 +273,13 @@
   }
   .note svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
   .note.err {
-    color: color-mix(in srgb, var(--ember) 70%, var(--text));
+    color: var(--err-ink);
     background: color-mix(in srgb, var(--ember) 14%, transparent);
     border-color: color-mix(in srgb, var(--ember) 34%, transparent);
     border-left-color: var(--ember);
   }
   .note.wait {
-    color: color-mix(in srgb, var(--amber) 70%, var(--text));
+    color: var(--wait-ink);
     background: color-mix(in srgb, var(--amber) 13%, transparent);
     border-color: color-mix(in srgb, var(--amber) 30%, transparent);
     border-left-color: var(--amber);
@@ -270,10 +301,10 @@
     .panel::before { opacity: .3; }
     .panel {
       -webkit-backdrop-filter: none; backdrop-filter: none;
-      background: rgba(28,22,40,.42);
-      border-color: rgba(255,255,255,.13);
+      background: var(--glass-touch);
+      border-color: rgba(var(--lift),.13);
     }
-    .panel:focus-within { background: rgba(38,30,54,.52); }
+    .panel:focus-within { background: var(--glass-touch-hi); }
   }
 
   /* Touch: a phone turned sideways has width but no height. */
