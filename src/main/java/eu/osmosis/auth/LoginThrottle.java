@@ -91,9 +91,13 @@ public class LoginThrottle {
     // bound. Dropping an IP only resets its (per-IP, 5-min, no-lockout) budget, so the cost is
     // a marginally weaker throttle for those IPs under an attack that already needs tens of
     // thousands of distinct source addresses (and CF-Connecting-IP is not spoofable).
+    //
+    // It evicts down to 90% of the cap, not just below it: stopping one short of the cap meant the
+    // very next new IP was at the cap again, so under a flood *every* failure still paid the O(n)
+    // sweep. The headroom makes that one sweep per ~2,000 new IPs.
     private void evictDownToCap() {
         var it = failuresByIp.keySet().iterator();
-        while (failuresByIp.size() >= MAX_TRACKED_IPS && it.hasNext()) {
+        while (failuresByIp.size() >= MAX_TRACKED_IPS * 9 / 10 && it.hasNext()) {
             it.next();
             it.remove();
         }

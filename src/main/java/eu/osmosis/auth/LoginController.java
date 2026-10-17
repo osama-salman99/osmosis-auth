@@ -33,8 +33,9 @@ public class LoginController {
     private static final Logger log = LoggerFactory.getLogger(LoginController.class);
 
     // A modest pause on every failed attempt: slows scripted brute-force without annoying a real
-    // user who fat-fingers their password once.
-    private static final long FAILED_LOGIN_DELAY_MS = 500;
+    // user who fat-fingers their password once. 500 ms unless osmosis.auth.failed-login-delay says
+    // otherwise -- only the throttle tests change it, so ten wrong passwords don't cost 5 s each.
+    private final long failedLoginDelayMs;
 
     private final String adminUsername;
     private final String adminPasswordHash;
@@ -66,7 +67,9 @@ public class LoginController {
             // This login page's own address (OSMOSIS_AUTH_LOGIN_URL), for /verify's redirect;
             // https://auth.<domain>/ when unset.
             @Value("${osmosis.auth.login-url:}") String loginUrl,
+            @Value("${osmosis.auth.failed-login-delay:500ms}") java.time.Duration failedLoginDelay,
             LoginThrottle throttle) {
+        this.failedLoginDelayMs = failedLoginDelay.toMillis();
         this.adminUsername = adminUsername;
         this.adminPasswordHash = adminPasswordHash;
         this.ssoKey = ssoKey;
@@ -148,7 +151,7 @@ public class LoginController {
             // visitor; remoteAddr is only the proxy hop in front of us.
             log.warn("Failed login attempt: username='{}' clientIp={} remoteAddr={}",
                     logSafe(username), logSafe(clientIp), request.getRemoteAddr());
-            sleepQuietly(FAILED_LOGIN_DELAY_MS);
+            sleepQuietly(failedLoginDelayMs);
             return "redirect:/?error=1&next=" + urlEncode(dest);
         }
         throttle.reset(clientIp);

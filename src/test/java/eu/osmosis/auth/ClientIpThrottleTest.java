@@ -18,7 +18,8 @@ import org.springframework.test.web.servlet.ResultActions;
  * must not buy them a fresh set of attempts. ({@link CloudflareClientIpThrottleTest} is the live
  * setup, where Cloudflare overwrites that header and it can be believed.)
  */
-@SpringBootTest
+// No pause after each wrong password: this test enters ten of them and only counts them.
+@SpringBootTest(properties = "osmosis.auth.failed-login-delay=0ms")
 @AutoConfigureMockMvc
 class ClientIpThrottleTest {
 

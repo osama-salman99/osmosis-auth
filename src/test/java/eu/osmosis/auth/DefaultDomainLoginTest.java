@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -44,12 +46,16 @@ class DefaultDomainLoginTest {
 
     @Test
     void aWrongPasswordSetsNoCookie() throws Exception {
+        long start = System.nanoTime();
         mvc.perform(post("/login")
                         .param("username", TestLogin.USERNAME)
                         .param("password", "wrong")
                         .param("next", "https://app.example.test/"))
                 .andExpect(redirectedUrl("/?error=1&next=https%3A%2F%2Fapp.example.test%2F"))
                 .andExpect(cookie().doesNotExist(SsoCookie.NAME));
+        // The live setup still pauses after a wrong password (the throttle tests turn it off).
+        long tookMs = (System.nanoTime() - start) / 1_000_000;
+        assertTrue(tookMs >= 500, "a wrong password answered after " + tookMs + " ms, want the 500 ms pause");
     }
 
     @Test

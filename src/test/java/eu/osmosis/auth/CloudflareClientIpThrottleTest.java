@@ -15,7 +15,10 @@ import org.springframework.test.web.servlet.MockMvc;
  * The live setup: DNS is Cloudflare-proxied and Cloudflare overwrites CF-Connecting-IP, so that
  * header names the real visitor while the hop in front of us is a rotating Cloudflare edge.
  */
-@SpringBootTest(properties = "osmosis.auth.client-ip-header=CF-Connecting-IP")
+// No pause after each wrong password: this test enters ten of them and only counts them.
+@SpringBootTest(properties = {
+        "osmosis.auth.client-ip-header=CF-Connecting-IP",
+        "osmosis.auth.failed-login-delay=0ms"})
 @AutoConfigureMockMvc
 class CloudflareClientIpThrottleTest {
 
