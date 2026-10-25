@@ -8,7 +8,10 @@
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Sign in</title>
+<link rel="stylesheet" href="/brand.css">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
@@ -28,7 +31,7 @@
     --night: #120E1A;
     --text:  #F1EDF7;
     --soft:  #A79FBC;
-    --red:   #FF3E55;   /* this page's light, and the only lit thing on it */
+    --red:   var(--brand);   /* this page's light (its icon's red, from /brand.css), and the only lit thing on it */
     --ember: #FF5A3C;   /* the launcher's red-orange */
     --rose:  #FF4D9D;   /* launcher's Session */
     --amber: #FFA426;   /* launcher's Media — the wait notice, not a failure */

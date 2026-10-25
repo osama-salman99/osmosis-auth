@@ -1,0 +1,4 @@
+/* auth's colour, made with the icons beside this file by osmosis-index's icon tool from its
+   colours.mjs, the one place it is written down: change it there, never here. */
+:root { --brand: #FF3E55; --brand-ink: #FF3E55; --brand-deep: #6E0F1E; --auth: #FF3E55; --auth-ink: #FF3E55; }
+@media (prefers-color-scheme: light) { :root { --brand-ink: #C4223A; --auth-ink: #C4223A; } }
