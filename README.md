@@ -31,7 +31,7 @@ See [`.env.example`](.env.example).
 
 ## Running it
 
-The build needs Java 21 and the `version-core` submodule (`git clone --recursive`, or
+The build needs Java 25 and the `version-core` submodule (`git clone --recursive`, or
 `git submodule update --init` in an existing checkout).
 
 ```bash
