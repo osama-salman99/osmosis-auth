@@ -29,6 +29,16 @@ See [`.env.example`](.env.example).
 | `OSMOSIS_AUTH_LOGIN_URL` | | This login page's own address, where `/verify` sends a visitor without a valid cookie. Default `https://auth.<domain>/`. |
 | `SERVER_ADDRESS`, `SERVER_PORT` | | Where it listens. Default `127.0.0.1:8210`; the Docker image listens on every interface. |
 
+## Password guessing
+
+- **Per address:** 10 wrong passwords in 5 minutes from one visitor's IP pause that IP for the rest
+  of the 5 minutes.
+- **Per account:** 30 wrong passwords in an hour from devices that have never signed in pause *new*
+  devices until the hour has passed. A device that has signed in before keeps an `osmosis_device`
+  cookie (signed, kept up to 400 days, renewed on each login) and is never held by this cap, nor
+  are its typos counted, so someone guessing from many addresses cannot lock you out.
+- Both live in memory and start over when the service restarts. Neither is ever permanent.
+
 ## Running it
 
 The build needs Java 25 and the `version-core` submodule (`git clone --recursive`, or

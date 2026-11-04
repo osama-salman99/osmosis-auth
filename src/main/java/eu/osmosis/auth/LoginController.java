@@ -46,6 +46,7 @@ public class LoginController {
     private final String loginUrl;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final LoginThrottle throttle;
+    private final AccountThrottle accountThrottle;
     // A valid throwaway hash we verify against when the username is unknown, so BCrypt runs on
     // every attempt and response timing no longer reveals whether a username exists. Its cost
     // matches the real hash so the two paths take the same time.
@@ -68,7 +69,8 @@ public class LoginController {
             // https://auth.<domain>/ when unset.
             @Value("${osmosis.auth.login-url:}") String loginUrl,
             @Value("${osmosis.auth.failed-login-delay:500ms}") java.time.Duration failedLoginDelay,
-            LoginThrottle throttle) {
+            LoginThrottle throttle,
+            AccountThrottle accountThrottle) {
         this.failedLoginDelayMs = failedLoginDelay.toMillis();
         this.adminUsername = adminUsername;
         this.adminPasswordHash = adminPasswordHash;
@@ -79,6 +81,7 @@ public class LoginController {
         this.loginUrl = (loginUrl == null || loginUrl.isBlank())
                 ? "https://auth." + this.domain + "/" : loginUrl.trim();
         this.throttle = throttle;
+        this.accountThrottle = accountThrottle;
         // Fail fast on a blank signing key. Without it every *correct* login reaches
         // SsoCookie.mint(), which throws on an empty HMAC key -> a cryptic HTTP 500
         // ("HMAC-SHA256 unavailable") on the one service the whole fleet's SSO depends on,
@@ -120,6 +123,7 @@ public class LoginController {
     public String login(@RequestParam String username,
                         @RequestParam String password,
                         @RequestParam(required = false) String next,
+                        @CookieValue(name = KnownDevice.NAME, required = false) String device,
                         HttpServletRequest request,
                         HttpServletResponse response,
                         Model model) {
@@ -138,6 +142,19 @@ public class LoginController {
             return "login";
         }
 
+        // A device that has signed in before is never held by the account-wide cap, so the real user
+        // still gets in while someone spread over many addresses is guessing.
+        long now = Instant.now().getEpochSecond();
+        boolean knownDevice = KnownDevice.valid(ssoKey, device, now);
+        if (!knownDevice && accountThrottle.isBlocked()) {
+            log.warn("Account-wide cap: login from a new device held: clientIp={} remoteAddr={}",
+                    logSafe(clientIp), request.getRemoteAddr());
+            response.setStatus(429);
+            model.addAttribute("next", dest);
+            model.addAttribute("accountPaused", true);
+            return "login";
+        }
+
         // Always run a BCrypt comparison — against a throwaway hash when the username is unknown —
         // so response timing never reveals whether the username exists.
         boolean userMatch = !adminPasswordHash.isEmpty() && username.equals(adminUsername);
@@ -145,19 +162,23 @@ public class LoginController {
         boolean ok = userMatch && passwordMatch;
         if (!ok) {
             throttle.recordFailure(clientIp);
+            if (!knownDevice) accountThrottle.recordFailure();
             // This is the fleet's single password and the endpoint is public, yet nothing
             // recorded failed attempts — so a brute-force was invisible. Log it (never the
             // password) so it can be noticed / fed to a fail2ban-style jail. clientIp is the real
             // visitor; remoteAddr is only the proxy hop in front of us.
-            log.warn("Failed login attempt: username='{}' clientIp={} remoteAddr={}",
-                    logSafe(username), logSafe(clientIp), request.getRemoteAddr());
+            log.warn("Failed login attempt: username='{}' clientIp={} remoteAddr={} knownDevice={}",
+                    logSafe(username), logSafe(clientIp), request.getRemoteAddr(), knownDevice);
             sleepQuietly(failedLoginDelayMs);
             return "redirect:/?error=1&next=" + urlEncode(dest);
         }
         throttle.reset(clientIp);
-        long exp = Instant.now().getEpochSecond() + SsoCookie.MAX_AGE_SECONDS;
+        accountThrottle.reset();
+        long exp = now + SsoCookie.MAX_AGE_SECONDS;
         response.addHeader("Set-Cookie", setCookieHeader(
                 SsoCookie.mint(ssoKey, adminUsername, exp), SsoCookie.MAX_AGE_SECONDS, request));
+        response.addHeader("Set-Cookie", deviceCookieHeader(
+                KnownDevice.mint(ssoKey, now + KnownDevice.MAX_AGE_SECONDS), request));
         return "redirect:" + dest;
     }
 
@@ -231,6 +252,13 @@ public class LoginController {
                 + SsoCookie.domainAttribute(domain)
                 + "; Path=/; Max-Age=" + maxAge
                 + "; HttpOnly; SameSite=Lax";
+        return req.isSecure() ? c + "; Secure" : c;
+    }
+
+    // Host-only (no Domain): only this login page ever needs to read it.
+    private static String deviceCookieHeader(String value, HttpServletRequest req) {
+        String c = KnownDevice.NAME + "=" + value + "; Path=/; Max-Age=" + KnownDevice.MAX_AGE_SECONDS
+                + "; HttpOnly; SameSite=Strict";
         return req.isSecure() ? c + "; Secure" : c;
     }
 

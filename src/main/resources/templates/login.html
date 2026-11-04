@@ -333,7 +333,7 @@
 </head>
 <body>
 
-<div class="field" id="field" th:classappend="${error} ? 'fail' : (${throttled} ? 'wait' : '')"></div>
+<div class="field" id="field" th:classappend="${error} ? 'fail' : (${throttled} or ${accountPaused} ? 'wait' : '')"></div>
 
 <div class="wrap">
   <header>
@@ -355,6 +355,12 @@
         <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
       </svg>
       <span>Too many attempts. Wait a few minutes, then sign in again.</span>
+    </p>
+    <p class="note wait" role="alert" th:if="${accountPaused}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
+      </svg>
+      <span>Too many wrong passwords lately. Sign in from a device you've used before, or try again in an hour.</span>
     </p>
 
     <input type="hidden" id="next" name="next" th:value="${next}" th:data-domain="${domain}">

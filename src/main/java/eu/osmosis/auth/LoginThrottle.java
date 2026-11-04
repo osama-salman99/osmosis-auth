@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>This is the fleet's single public login, so cap brute-force per source IP. Deliberately:
  * <ul>
- *   <li>keyed on IP, <b>never</b> on username — keying on the account would let an attacker lock
- *       out the one real user;</li>
+ *   <li>keyed on IP — a cap on the account itself would let an attacker lock out the one real
+ *       user, so the account-wide one ({@link AccountThrottle}) only ever holds new devices;</li>
  *   <li>generous, and it decays on its own within {@link #WINDOW} — there is <b>no permanent
  *       lockout</b>;</li>
  *   <li>reset the moment a valid login succeeds from that IP.</li>
