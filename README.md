@@ -26,6 +26,8 @@ See [`.env.example`](.env.example).
 | `OSMOSIS_AUTH_DOMAIN` | | The domain the services live under. Default `example.test`. `localhost` (or an IP address) for everything on one machine: plain http is then allowed and the cookie is kept to that one host. |
 | `OSMOSIS_AUTH_HOME_URL` | | Where a login with nowhere else to go lands. Default `https://<domain>/`. |
 | `OSMOSIS_AUTH_CLIENT_IP_HEADER` | | A header the proxy in front always overwrites with the visitor's real IP (`CF-Connecting-IP` behind Cloudflare). Used to throttle password guessing per visitor. Unset, the first `X-Forwarded-For` address is used. |
+| `OSMOSIS_AUTH_PASSWORD_HASH_FILE` | | The settings file that holds `ADMIN_PASSWORD_HASH`. When set, a correct sign-in with a hash weaker than `OSMOSIS_AUTH_BCRYPT_STRENGTH` saves a stronger one there (same password; the old file is kept as `.bak-<time>`). Unset, the hash is never changed. |
+| `OSMOSIS_AUTH_BCRYPT_STRENGTH` | | The bcrypt strength the hash is moved up to. Default 12 (each step doubles the work per check). |
 | `OSMOSIS_AUTH_LOGIN_URL` | | This login page's own address, where `/verify` sends a visitor without a valid cookie. Default `https://auth.<domain>/`. |
 | `SERVER_ADDRESS`, `SERVER_PORT` | | Where it listens. Default `127.0.0.1:8210`; the Docker image listens on every interface. |
 

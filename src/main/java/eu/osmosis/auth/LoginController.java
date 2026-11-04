@@ -38,7 +38,8 @@ public class LoginController {
     private final long failedLoginDelayMs;
 
     private final String adminUsername;
-    private final String adminPasswordHash;
+    // Replaced in place when a sign-in moves it to a stronger setting (see upgradeHash).
+    private volatile String adminPasswordHash;
     private final String ssoKey;
     private final String domain;
     private final String homeUrl;
@@ -50,7 +51,11 @@ public class LoginController {
     // A valid throwaway hash we verify against when the username is unknown, so BCrypt runs on
     // every attempt and response timing no longer reveals whether a username exists. Its cost
     // matches the real hash so the two paths take the same time.
-    private final String dummyHash;
+    private volatile String dummyHash;
+    // The bcrypt strength the stored hash is moved up to on a correct sign-in, and the settings
+    // file it is saved in. No file: the hash is left as it is.
+    private final int targetStrength;
+    private final String hashFile;
 
     public LoginController(
             @Value("${app.admin.username:}") String adminUsername,
@@ -69,6 +74,10 @@ public class LoginController {
             // https://auth.<domain>/ when unset.
             @Value("${osmosis.auth.login-url:}") String loginUrl,
             @Value("${osmosis.auth.failed-login-delay:500ms}") java.time.Duration failedLoginDelay,
+            // Each step up doubles the work per check: 12 is ~0.3 s on the VPS (10 is ~0.09 s).
+            @Value("${osmosis.auth.bcrypt-strength:12}") int targetStrength,
+            // The settings file holding ADMIN_PASSWORD_HASH (OSMOSIS_AUTH_PASSWORD_HASH_FILE).
+            @Value("${osmosis.auth.password-hash-file:}") String hashFile,
             LoginThrottle throttle,
             AccountThrottle accountThrottle) {
         this.failedLoginDelayMs = failedLoginDelay.toMillis();
@@ -82,6 +91,8 @@ public class LoginController {
                 ? "https://auth." + this.domain + "/" : loginUrl.trim();
         this.throttle = throttle;
         this.accountThrottle = accountThrottle;
+        this.targetStrength = targetStrength;
+        this.hashFile = hashFile == null ? "" : hashFile.trim();
         // Fail fast on a blank signing key. Without it every *correct* login reaches
         // SsoCookie.mint(), which throws on an empty HMAC key -> a cryptic HTTP 500
         // ("HMAC-SHA256 unavailable") on the one service the whole fleet's SSO depends on,
@@ -99,9 +110,7 @@ public class LoginController {
             log.error("app.admin.password-hash is empty -- every login will be rejected. "
                     + "Set the bcrypt hash or logins are disabled.");
         }
-        int cost = adminPasswordHash.isEmpty() ? 10 : bcryptCost(adminPasswordHash);
-        this.dummyHash = new BCryptPasswordEncoder(cost)
-                .encode("no-such-account-" + java.util.UUID.randomUUID());
+        this.dummyHash = dummyHashLike(adminPasswordHash);
     }
 
     // The login page names where signing in will take you, but only for a host under this domain.
@@ -174,6 +183,7 @@ public class LoginController {
         }
         throttle.reset(clientIp);
         accountThrottle.reset();
+        upgradeHash(password);
         long exp = now + SsoCookie.MAX_AGE_SECONDS;
         response.addHeader("Set-Cookie", setCookieHeader(
                 SsoCookie.mint(ssoKey, adminUsername, exp), SsoCookie.MAX_AGE_SECONDS, request));
@@ -281,15 +291,30 @@ public class LoginController {
         return req.getRemoteAddr();
     }
 
-    // Cost factor embedded in a "$2a$10$..." BCrypt hash, so the dummy hash matches the real one.
-    private static int bcryptCost(String hash) {
+    // A throwaway hash at the same strength as the real one, so both paths take the same time.
+    private static String dummyHashLike(String realHash) {
+        int cost = realHash.isEmpty() ? 10 : PasswordHashUpgrade.strength(realHash);
+        return new BCryptPasswordEncoder(cost).encode("no-such-account-" + java.util.UUID.randomUUID());
+    }
+
+    // Called only after the password was checked. Saves first and switches after, so a failed
+    // save leaves everything as it was; the next correct sign-in simply tries again.
+    private synchronized void upgradeHash(String password) {
+        if (hashFile.isEmpty() || PasswordHashUpgrade.strength(adminPasswordHash) >= targetStrength) return;
+        String stronger = new BCryptPasswordEncoder(targetStrength).encode(password);
+        if (!encoder.matches(password, stronger)) return;
         try {
-            String[] parts = hash.split("\\$");
-            if (parts.length >= 3) return Integer.parseInt(parts[2]);
-        } catch (RuntimeException ignored) {
-            // fall through to the encoder default
+            if (!PasswordHashUpgrade.save(java.nio.file.Path.of(hashFile), stronger)) {
+                log.warn("No ADMIN_PASSWORD_HASH line in {}; the password hash was not strengthened", hashFile);
+                return;
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            log.warn("Could not save the strengthened password hash to {}: {}", hashFile, e.toString());
+            return;
         }
-        return 10;
+        adminPasswordHash = stronger;
+        dummyHash = dummyHashLike(stronger);
+        log.info("Password hash strengthened to bcrypt strength {} and saved to {}", targetStrength, hashFile);
     }
 
     private static void sleepQuietly(long millis) {
