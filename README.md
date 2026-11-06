@@ -29,7 +29,7 @@ See [`.env.example`](.env.example).
 | `OSMOSIS_AUTH_PASSWORD_HASH_FILE` | | The settings file that holds `ADMIN_PASSWORD_HASH`. When set, a correct sign-in with a hash weaker than `OSMOSIS_AUTH_BCRYPT_STRENGTH` saves a stronger one there (same password; the old file is kept as `.bak-<time>`). Unset, the hash is never changed. |
 | `OSMOSIS_AUTH_BCRYPT_STRENGTH` | | The bcrypt strength the hash is moved up to. Default 12 (each step doubles the work per check). |
 | `OSMOSIS_AUTH_LOGIN_URL` | | This login page's own address, where `/verify` sends a visitor without a valid cookie. Default `https://auth.<domain>/`. |
-| `SERVER_ADDRESS`, `SERVER_PORT` | | Where it listens. Default `127.0.0.1:8210`; the Docker image listens on every interface. |
+| `SERVER_ADDRESS`, `SERVER_PORT` | | Where it listens. Default `127.0.0.1:8210`. |
 
 ## Password guessing
 
@@ -50,11 +50,6 @@ The build needs Java 25 and the `version-core` submodule (`git clone --recursive
 ./gradlew clean build --parallel
 cp .env.example .env        # then fill it in
 
-# with Docker
-docker build -t osmosis-auth .
-docker run -d --name osmosis-auth --env-file .env -p 8210:8210 osmosis-auth
-
-# or straight from the jar
 set -a; . ./.env; set +a
 java -jar build/libs/osmosis-auth-1.0.0.jar
 ```
