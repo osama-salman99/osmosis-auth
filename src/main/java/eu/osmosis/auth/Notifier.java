@@ -26,9 +26,14 @@ public class Notifier {
 
     private final String url;
     private final String adminUrl;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+    // vps-health's inbox is plain HTTP/1.1 on its own loopback port (8201); its main port (8200) is
+    // behind the login and turns a cookie-less post away with a redirect.
+    private final HttpClient http = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(3))
+            .build();
 
-    public Notifier(@Value("${osmosis.auth.notify-url:http://127.0.0.1:8200/notify}") String url, Site site) {
+    public Notifier(@Value("${osmosis.auth.notify-url:http://127.0.0.1:8201/notify}") String url, Site site) {
         this.url = url == null ? "" : url.trim();
         this.adminUrl = site.adminUrl();
     }

@@ -102,7 +102,7 @@ See [`.env.example`](.env.example).
 | `OSMOSIS_AUTH_DB_PASSWORD` | | The database password. The others: `OSMOSIS_AUTH_DB_URL` (default `jdbc:postgresql://localhost:5432/osmosis_auth`) and `OSMOSIS_AUTH_DB_USER` (default `osmosis_auth`). |
 | `OSMOSIS_AUTH_ADMIN_URL` | | The dashboard's address. Default `https://admin.<domain>/`. |
 | `OSMOSIS_AUTH_LANDING_ORIGIN` | | The one origin that may read `/api/me` from a browser. Default `https://<domain>`. |
-| `OSMOSIS_AUTH_NOTIFY_URL` | | Where a sign-up's push notification is posted. Default `http://127.0.0.1:8200/notify` (vps-health). |
+| `OSMOSIS_AUTH_NOTIFY_URL` | | Where a sign-up's push notification is posted. Default `http://127.0.0.1:8201/notify` (vps-health). |
 | `OSMOSIS_AUTH_SIGNUP_PER_IP_PER_HOUR`, `OSMOSIS_AUTH_SIGNUP_PER_DAY`, `OSMOSIS_AUTH_SIGNUP_MAX_WAITING` | | The sign-up limits. Defaults 5, 30 and 50. |
 | `OSMOSIS_AUTH_HASH_WAIT` | | How long a password check waits for a free hashing slot before "Busy for a moment" (503). Default `5s`. |
 | `OSMOSIS_AUTH_DOMAIN` | | The domain the services live under. Default `example.test`. `localhost` (or an IP address) for everything on one machine: plain http is then allowed and the cookie is kept to that one host. |
