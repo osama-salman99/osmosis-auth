@@ -48,7 +48,7 @@ public class AdminController {
     static final String CSRF_HEADER = "X-CSRF-Token";
     private static final List<String> ICONS = List.of(
             "favicon.svg", "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
-            "icon-maskable-512.png", "brand.css");
+            "icon-maskable-512.png", "brand.css", "manifest.json", "startup-light.png", "startup-dark.png");
 
     private final String ssoKey;
     private final String owner;
@@ -86,14 +86,15 @@ public class AdminController {
         return mv;
     }
 
-    /** The admin dashboard's own icons and colour, public like the login page's. */
+    /** The admin dashboard's own icons, colour, home-screen manifest and start-up screens, public like the login page's. */
     @GetMapping({"/favicon.svg", "/favicon.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png",
-            "/icon-maskable-512.png", "/brand.css"})
+            "/icon-maskable-512.png", "/brand.css", "/manifest.json", "/startup-light.png", "/startup-dark.png"})
     public ResponseEntity<Resource> icon(HttpServletRequest request) {
         String name = request.getRequestURI().substring(1);
         if (!ICONS.contains(name)) return ResponseEntity.notFound().build();
         MediaType type = name.endsWith(".svg") ? MediaType.valueOf("image/svg+xml")
-                : name.endsWith(".css") ? MediaType.valueOf("text/css") : MediaType.IMAGE_PNG;
+                : name.endsWith(".css") ? MediaType.valueOf("text/css")
+                : name.endsWith(".json") ? MediaType.valueOf("application/manifest+json") : MediaType.IMAGE_PNG;
         return ResponseEntity.ok().contentType(type)
                 .cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePublic())
                 .body(new ClassPathResource("admin/" + name));

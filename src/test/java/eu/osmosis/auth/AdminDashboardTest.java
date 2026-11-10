@@ -118,7 +118,7 @@ class AdminDashboardTest {
     void theOwnerSeesTheDashboard() throws Exception {
         mvc.perform(onAdmin(get("/")).cookie(owner))
                 .andExpect(status().isOk())
-                .andExpect(content().string(Matchers.containsString("Who gets in")))
+                .andExpect(content().string(Matchers.containsString("Waiting for approval")))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
         assertEquals(64, tokenFor(owner).length());
@@ -282,19 +282,23 @@ class AdminDashboardTest {
         // "/" is the login page on one and the dashboard on the other.
         mvc.perform(onAuth(get("/")).cookie(owner))
                 .andExpect(status().isOk())
-                .andExpect(content().string(Matchers.not(Matchers.containsString("Who gets in"))));
+                .andExpect(content().string(Matchers.not(Matchers.containsString("Waiting for approval"))));
     }
 
     @Test
     void theDashboardsIconsArePublicAndItsOwn() throws Exception {
         for (String name : new String[] {"favicon.svg", "favicon.png", "apple-touch-icon.png", "icon-192.png",
-                "icon-512.png", "icon-maskable-512.png", "brand.css"}) {
+                "icon-512.png", "icon-maskable-512.png", "brand.css", "manifest.json", "startup-light.png",
+                "startup-dark.png"}) {
             byte[] served = mvc.perform(onAdmin(get("/" + name)))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsByteArray();
             assertArrayEquals(new ClassPathResource("admin/" + name).getContentAsByteArray(), served, name);
         }
         mvc.perform(onAdmin(get("/favicon.svg"))).andExpect(content().contentTypeCompatibleWith("image/svg+xml"));
+        mvc.perform(onAdmin(get("/manifest.json")))
+                .andExpect(content().contentTypeCompatibleWith("application/manifest+json"))
+                .andExpect(content().string(Matchers.containsString("\"display\": \"standalone\"")));
         mvc.perform(onAdmin(get("/brand.css")))
                 .andExpect(content().contentTypeCompatibleWith("text/css"))
                 .andExpect(content().string(Matchers.containsString("--brand")));

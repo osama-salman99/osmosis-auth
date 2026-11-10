@@ -1,0 +1,16 @@
+{
+  "name": "Admin",
+  "short_name": "Admin",
+  "description": "Who may open which osmosis app: approve sign-ups and set roles.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3F8FD",
+  "theme_color": "#F3F8FD",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

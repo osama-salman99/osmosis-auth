@@ -52,7 +52,7 @@ class DatabaseDownTest {
         mvc.perform(get("/verify").cookie(Accounts.owner())).andExpect(status().isNoContent());
         mvc.perform(AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.owner()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(Matchers.containsString("Who gets in")));
+                .andExpect(content().string(Matchers.containsString("Waiting for approval")));
     }
 
     @Test

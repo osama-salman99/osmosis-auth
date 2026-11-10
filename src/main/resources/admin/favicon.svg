@@ -1,10 +1,10 @@
 <!--
-  Admin's logo (a person beside a key), flat in its own colour with no tile behind it: the browser-tab version.
+  Admin's logo (a shield with a tick), flat in its own colour with no tile behind it: the browser-tab version.
   It takes the app's deeper colour on a light tab bar and its bright one on a dark tab bar. The home-screen
   icons are the same logo drawn as lit glass on a dark tile.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <style>.i{color:#9145D3}@media (prefers-color-scheme:dark){.i{color:#CF99FF}}</style>
+  <style>.i{color:#3F7DC0}@media (prefers-color-scheme:dark){.i{color:#A9D3FA}}</style>
   <defs></defs>
-  <g transform="translate(32 32) scale(1) translate(-32 -32)"><g class="i" transform="translate(32 32) scale(1) translate(-50 -50)" fill="currentColor"><g transform="translate(18 18)"><circle cx="20" cy="14" r="10"/><path d="M4 60V44a16 12 0 0 1 32 0V60Z"/><path fill-rule="evenodd" d="M36 16a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z M44 16a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path d="M44 26H52V44H60V48H52V52H60V56H52V60H44Z"/></g></g></g>
+  <g transform="translate(32 32) scale(1) translate(-32 -32)"><g class="i" transform="translate(32 32) scale(1) translate(-50 -50)" fill="currentColor"><g transform="translate(18 18)"><mask id="adminfm" maskUnits="userSpaceOnUse" x="-40" y="-40" width="144" height="144"><rect x="-40" y="-40" width="144" height="144" fill="#fff"/><path d="M20 31L28.5 39.5L44 24" fill="none" stroke="#000" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/></mask><path mask="url(#adminfm)" d="M32 4L56 12V30C56 45 46 55 32 60C18 55 8 45 8 30V12Z"/></g></g></g>
 </svg>
