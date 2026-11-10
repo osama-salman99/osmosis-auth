@@ -149,7 +149,7 @@
       <li class="user">
         <div class="who">
           <span class="name" th:text="${owner}">osmosis</span>
-          <span class="chip role" title="The owner: everything, always"><span class="dot"></span>osmosis</span>
+          <span class="chip role" title="The owner: everything, always"><span class="dot"></span>OSMOSIS</span>
         </div>
       </li>
     </ul>
@@ -244,7 +244,7 @@
     name.title = 'Signed up ' + when(u.createdAt);
     who.appendChild(name);
     if (u.role) {
-      var rc = el('span', 'chip role'); rc.appendChild(el('span', 'dot')); rc.appendChild(document.createTextNode(u.role));
+      var rc = el('span', 'chip role'); rc.appendChild(el('span', 'dot')); rc.appendChild(document.createTextNode(u.role.toUpperCase()));
       rc.title = 'Role';
       who.appendChild(rc);
     } else {
@@ -262,7 +262,7 @@
     sel.setAttribute('aria-label', 'Role for ' + u.username);
     var none = el('option', null, 'No role'); none.value = ''; sel.appendChild(none);
     roles.forEach(function (r) {
-      var o = el('option', null, r.name); o.value = r.name;
+      var o = el('option', null, r.name.toUpperCase()); o.value = r.name;
       if (!r.assignable) o.disabled = true;
       sel.appendChild(o);
     });
@@ -319,7 +319,7 @@
     box.replaceChildren();
     roles.forEach(function (r) {
       var line = el('div', 'row');
-      var c = el('span', 'chip role'); c.appendChild(el('span', 'dot')); c.appendChild(document.createTextNode(r.name));
+      var c = el('span', 'chip role'); c.appendChild(el('span', 'dot')); c.appendChild(document.createTextNode(r.name.toUpperCase()));
       line.appendChild(c);
       var a = icon(ARROW); a.setAttribute('class', 'arrow'); line.appendChild(a);
       r.reaches.forEach(function (what) { line.appendChild(el('span', 'chip', what)); });
