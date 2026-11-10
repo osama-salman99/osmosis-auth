@@ -1,0 +1,190 @@
+package eu.osmosis.auth;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/**
+ * Anyone may ask for an account; it waits for the owner with no role and no cookie, the owner gets
+ * a push that names nobody, and only this page may send the form.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class SignupTest {
+
+    // Stands in for vps-health's /notify: every body it is sent.
+    static final BlockingQueue<String> PUSHES = new LinkedBlockingQueue<>();
+    static final HttpServer SINK;
+    static {
+        try {
+            SINK = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        SINK.createContext("/notify", ex -> {
+            PUSHES.add(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            ex.sendResponseHeaders(200, -1);
+            ex.close();
+        });
+        SINK.start();
+    }
+
+    @DynamicPropertySource
+    static void login(DynamicPropertyRegistry r) {
+        TestLogin.register(r);
+        r.add("osmosis.auth.notify-url", () -> "http://127.0.0.1:" + SINK.getAddress().getPort() + "/notify");
+    }
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    UserStore store;
+    @Autowired
+    Passwords passwords;
+
+    @BeforeEach
+    void clear() {
+        PUSHES.clear();
+    }
+
+    static MockHttpServletRequestBuilder signup(String ip, String name, String password, String confirm) {
+        return post("/signup")
+                .with(req -> {
+                    req.setRemoteAddr(ip);
+                    return req;
+                })
+                .header("Origin", "https://auth.example.test")
+                .header("Sec-Fetch-Site", "same-origin")
+                .param("username", name)
+                .param("password", password)
+                .param("confirm", confirm);
+    }
+
+    static MockHttpServletRequestBuilder signup(String ip, String name) {
+        return signup(ip, name, "a long enough password", "a long enough password");
+    }
+
+    @Test
+    void theLoginPageLinksToTheSignUpPage() throws Exception {
+        mvc.perform(get("/").param("next", "https://home-control.example.test/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.matchesPattern(
+                        "(?s).*href=\"/signup\\?next=https(:|%3A)(//|%2F%2F)home-control\\.example\\.test.*")));
+        mvc.perform(get("/signup"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("Ask for access")));
+    }
+
+    @Test
+    void aSignUpWaitsForTheOwnerWithNoCookie() throws Exception {
+        MvcResult r = mvc.perform(signup("192.0.2.1", "Alice.B", "s3cret-enough", "s3cret-enough"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("Waiting for the owner")))
+                .andReturn();
+        assertTrue(r.getResponse().getHeaders("Set-Cookie").isEmpty(), "no cookie of any kind");
+
+        UserStore.User u = store.find("alice.b").orElseThrow(); // kept lower-case
+        assertNull(u.role(), "no role until the owner gives one");
+        assertNull(u.lastSignIn());
+        assertEquals(u.createdAt(), u.sessionsValidAfter());
+        assertTrue(u.passwordHash().startsWith("$argon2id$v=19$m=65536,t=3,p=4$"));
+        assertTrue(passwords.matches("s3cret-enough", u.passwordHash()));
+
+        String push = PUSHES.poll(5, TimeUnit.SECONDS);
+        assertEquals("{\"title\":\"New sign-up\",\"message\":\"Someone is waiting for access\","
+                + "\"url\":\"https://admin.example.test/\"}", push);
+        assertFalse(push.toLowerCase().contains("alice"), "the push never names anyone");
+    }
+
+    @Test
+    void aFormFromAnywhereElseIsRefused() throws Exception {
+        String pw = "a long enough password";
+        // No Origin and no Sec-Fetch-Site at all.
+        mvc.perform(post("/signup").param("username", "mallory").param("password", pw).param("confirm", pw))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/signup").header("Sec-Fetch-Site", "cross-site")
+                        .param("username", "mallory").param("password", pw).param("confirm", pw))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/signup").header("Sec-Fetch-Site", "same-site")
+                        .header("Origin", "https://home-control.example.test")
+                        .param("username", "mallory").param("password", pw).param("confirm", pw))
+                .andExpect(status().isForbidden());
+        for (String origin : new String[] {"https://evil.example", "https://auth.example.test.evil.example", "null"}) {
+            mvc.perform(post("/signup").header("Origin", origin)
+                            .param("username", "mallory").param("password", pw).param("confirm", pw))
+                    .andExpect(status().isForbidden());
+        }
+        assertTrue(store.find("mallory").isEmpty());
+        assertNull(PUSHES.poll(300, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void namesAndPasswordsAreChecked() throws Exception {
+        String ip = "192.0.2.2";
+        for (String bad : new String[] {"ab", "-abc", ".abc", "a b c", "ab/c", "abc!", "a".repeat(33), "élan", ""}) {
+            mvc.perform(signup(ip, bad)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(signup(ip, "bob", "short", "short")).andExpect(status().isBadRequest());
+        mvc.perform(signup(ip, "bob", "x".repeat(129), "x".repeat(129))).andExpect(status().isBadRequest());
+        mvc.perform(signup(ip, "bob", "a long enough password", "a different one"))
+                .andExpect(status().isBadRequest());
+        // Reserved names and the owner's own read as taken.
+        for (String reserved : new String[] {"admin", "osmosis", "root", "guest", TestLogin.USERNAME, "TESTER"}) {
+            mvc.perform(signup(ip, reserved)).andExpect(status().isConflict());
+        }
+        assertTrue(store.all().isEmpty(), "nothing was stored");
+
+        mvc.perform(signup(ip, "a.b_c-9")).andExpect(status().isOk());
+        mvc.perform(signup("192.0.2.3", "A.B_C-9")).andExpect(status().isConflict());
+        assertEquals(1, store.all().size());
+    }
+
+    @Test
+    void fiveAnHourFromOneAddress() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(signup("192.0.2.4", "person" + i)).andExpect(status().isOk());
+        }
+        mvc.perform(signup("192.0.2.4", "person5")).andExpect(status().isTooManyRequests());
+        assertTrue(store.find("person5").isEmpty());
+        mvc.perform(signup("192.0.2.5", "person5")).andExpect(status().isOk());
+    }
+
+    @Test
+    void theOwnerStillSignsInAsTheOwnerAfterSomeoneSignsUp() throws Exception {
+        mvc.perform(signup("192.0.2.6", "carol")).andExpect(status().isOk());
+        MvcResult r = mvc.perform(post("/login").param("username", TestLogin.USERNAME)
+                        .param("password", TestLogin.PASSWORD))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        String cookie = Accounts.ssoSet(r);
+        assertNotNull(cookie);
+        assertTrue(SsoCookie.validate(TestLogin.SSO_KEY, TestLogin.USERNAME, cookie, Accounts.now()).owner());
+    }
+}

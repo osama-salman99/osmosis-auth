@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title th:text="${kind} == 'noaccess' ? 'No access' : 'Waiting for approval'">Waiting for approval</title>
+<!-- Absolute: this page is also shown on other hosts (Coder, through /verify), where a relative
+     address would ask that host, behind the same wall, for the files. -->
+<link rel="stylesheet" th:href="${assets} + 'brand.css'" href="/brand.css">
+<link rel="icon" type="image/svg+xml" th:href="${assets} + 'favicon.svg'" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" th:href="${assets} + 'favicon.png'" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" th:href="${assets} + 'apple-touch-icon.png'" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
+<style th:replace="~{login :: glass-style}"></style>
+<style>
+  .big {
+    display: flex; align-items: center; gap: 12px;
+    margin: 16px 0 4px; font-size: 20px; font-weight: 800; letter-spacing: -.02em;
+  }
+  .big svg { width: 26px; height: 26px; flex: none; }
+  .big.wait svg { color: var(--amber); }
+  .big.stop svg { color: var(--ember); }
+  .sub { margin: 4px 0 0; font-size: 14px; font-weight: 300; color: var(--soft); }
+  .actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<div class="field wait" id="field"></div>
+
+<div class="wrap">
+  <header>
+    <h1 class="mark">osmosis</h1>
+  </header>
+
+  <section class="panel" th:if="${kind} == 'noaccess'">
+    <span class="label"><span class="pip"></span>No access</span>
+    <p class="big stop">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"></rect><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"></path></svg>
+      <span>No access to <span th:text="${app}">Coder</span></span>
+    </p>
+    <p class="sub">Ask the owner for access.</p>
+    <div class="actions">
+      <a class="btn" th:href="${signOutUrl}" href="/logout">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
+        <span>Sign out</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="panel" th:unless="${kind} == 'noaccess'">
+    <span class="label"><span class="pip"></span>Waiting</span>
+    <p class="big wait">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
+      <span>Waiting for the owner's approval</span>
+    </p>
+    <p class="sub">Sign in again once you're let in.</p>
+    <div class="actions">
+      <a class="btn" th:href="${assets} + '?next=' + ${#uris.escapeQueryParam(next ?: '')}" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
+        <span>Back to sign in</span>
+      </a>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <span class="where"></span>
+  <span>One VPS</span>
+</footer>
+
+<div id="osmosis-ver">@OSMOSIS_VERSION@</div>
+<script src="https://example.test/osmosis-badge.js"></script>
+<script src="https://example.test/osmosis-fit.js" defer></script>
+<script>
+  // iOS Safari only applies :active (the pressed look) once some touch listener exists.
+  document.addEventListener('touchstart', function () {}, { passive: true });
+</script>
+</body>
+</html>

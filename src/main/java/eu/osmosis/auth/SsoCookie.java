@@ -8,14 +8,20 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * The shared single-sign-on cookie. Copied verbatim from auth-core's SsoCookie so the wire format
- * stays byte-identical across every admin surface under the domain (also mirrored in vps-health's
- * sso.go and remote-control-server's server.py):
+ * The shared single-sign-on cookie. The outer format is auth-core's, byte for byte, so it stays
+ * identical across every surface under the domain (also mirrored in vps-health's sso.go and
+ * session-controller's server.py):
  *
  * <pre>
- *   value = base64url( "&lt;user&gt;:&lt;exp&gt;:&lt;sig&gt;" )
- *   sig   = lowercase-hex HMAC-SHA256( key = SSO_SIGNING_KEY, msg = "&lt;user&gt;:&lt;exp&gt;" )
+ *   value = base64url( "&lt;user&gt;:&lt;exp&gt;:&lt;sig&gt;" )      split on the LAST two colons
+ *   v1 (owner only)      sig = hex HMAC-SHA256( key = SSO_SIGNING_KEY, msg = "&lt;user&gt;:&lt;exp&gt;" )
+ *   v2 (everyone else)   k2  = HMAC-SHA256( key = SSO_SIGNING_KEY, msg = "osmosis-sso-users-v2" )
+ *                        sig = hex HMAC-SHA256( key = k2, msg = "&lt;user&gt;:&lt;exp&gt;" )
  * </pre>
+ *
+ * A v1 signature counts only for the owner's name and a v2 signature only for any other name, so a
+ * service that has not learnt v2 (it computes v1 only) stays owner-only by itself. The owner's
+ * cookie is always v1. Issued-at is never stored: it is {@code exp - MAX_AGE_SECONDS}.
  */
 public final class SsoCookie {
 
@@ -58,41 +64,84 @@ public final class SsoCookie {
         return !d.contains(".") || d.contains(":") || d.matches("[0-9.]+");
     }
 
-    private static String sign(String key, String payload) {
+    /** The message the v2 key is derived with. */
+    static final String V2_LABEL = "osmosis-sso-users-v2";
+
+    /** Who a valid cookie belongs to, whether that is the owner, and when it runs out. */
+    public record Identity(String user, boolean owner, long exp) {
+        /** When the cookie was made: it is always minted to last exactly {@link #MAX_AGE_SECONDS}. */
+        public long issuedAt() {
+            return exp - MAX_AGE_SECONDS;
+        }
+    }
+
+    private static byte[] hmac(byte[] key, String msg) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            return mac.doFinal(msg.getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
             throw new IllegalStateException("HMAC-SHA256 unavailable", e);
         }
     }
 
-    public static String mint(String key, String user, long exp) {
-        String payload = user + ":" + exp;
-        String raw = payload + ":" + sign(key, payload);
-        return Base64.getUrlEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    /** The v2 signing key: 32 raw bytes derived from the shared key. */
+    static byte[] k2(String key) {
+        return hmac(key.getBytes(StandardCharsets.UTF_8), V2_LABEL);
     }
 
-    public static boolean valid(String key, String cookie, long now) {
-        if (key == null || key.isEmpty() || cookie == null || cookie.isEmpty()) return false;
+    private static String signV1(String key, String payload) {
+        return HexFormat.of().formatHex(hmac(key.getBytes(StandardCharsets.UTF_8), payload));
+    }
+
+    private static String signV2(String key, String payload) {
+        return HexFormat.of().formatHex(hmac(k2(key), payload));
+    }
+
+    private static String encode(String payload, String sig) {
+        return Base64.getUrlEncoder().encodeToString((payload + ":" + sig).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A v1 cookie: only ever minted for the owner, whom every service has always accepted. */
+    public static String mint(String key, String user, long exp) {
+        String payload = user + ":" + exp;
+        return encode(payload, signV1(key, payload));
+    }
+
+    /** A v2 cookie: for every account other than the owner. */
+    public static String mintUser(String key, String user, long exp) {
+        String payload = user + ":" + exp;
+        return encode(payload, signV2(key, payload));
+    }
+
+    /**
+     * The identity in a cookie, or null when it is not valid: badly formed, expired, signed with
+     * another key, a v1 signature on any name but the owner's, or a v2 signature on the owner's.
+     */
+    public static Identity validate(String key, String owner, String cookie, long now) {
+        if (key == null || key.isEmpty() || owner == null || cookie == null || cookie.isEmpty()) return null;
         String raw;
         try {
             raw = new String(Base64.getUrlDecoder().decode(cookie), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
-            return false;
+            return null;
         }
         int i2 = raw.lastIndexOf(':');
-        if (i2 < 0) return false;
+        if (i2 < 0) return null;
         int i1 = raw.lastIndexOf(':', i2 - 1);
-        if (i1 < 0) return false;
+        if (i1 < 0) return null;
         String payload = raw.substring(0, i2); // "<user>:<exp>"
-        if (!constantTimeEquals(raw.substring(i2 + 1), sign(key, payload))) return false;
+        String user = raw.substring(0, i1);
+        boolean isOwner = user.equals(owner);
+        String want = isOwner ? signV1(key, payload) : signV2(key, payload);
+        if (!constantTimeEquals(raw.substring(i2 + 1), want)) return null;
+        long exp;
         try {
-            return Long.parseLong(raw.substring(i1 + 1, i2)) > now;
+            exp = Long.parseLong(raw.substring(i1 + 1, i2));
         } catch (NumberFormatException e) {
-            return false;
+            return null;
         }
+        return exp > now ? new Identity(user, isOwner, exp) : null;
     }
 
     private static boolean constantTimeEquals(String a, String b) {

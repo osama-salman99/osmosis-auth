@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Ask for an account</title>
+<link rel="stylesheet" href="/brand.css">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
+<style th:replace="~{login :: glass-style}"></style>
+<style>
+  .hint { margin: 6px 0 0; font-size: 12px; font-weight: 300; color: var(--soft); }
+</style>
+</head>
+<body>
+
+<div class="field" id="field" th:classappend="${problem} == null ? '' : (${problem} == 'throttled' or ${problem} == 'day' or ${problem} == 'full' or ${problem} == 'busy' or ${problem} == 'unavailable' ? 'wait' : 'fail')"></div>
+
+<div class="wrap">
+  <header>
+    <h1 class="mark">osmosis</h1>
+    <p class="tag">Ask the owner for an account.</p>
+  </header>
+
+  <form class="panel" method="post" action="/signup">
+    <span class="label"><span class="pip"></span>New account</span>
+
+    <th:block th:if="${problem} != null" th:switch="${problem}">
+      <p class="note err" role="alert" th:case="'origin'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path></svg>
+        <span>That didn't come from this page. Reload it and try again.</span>
+      </p>
+      <p class="note err" role="alert" th:case="'name'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path></svg>
+        <span>3 to 32 of a-z, 0-9, dot, dash or underscore, starting with a letter or digit.</span>
+      </p>
+      <p class="note err" role="alert" th:case="'password'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path></svg>
+        <span>The password needs 8 to 128 characters.</span>
+      </p>
+      <p class="note err" role="alert" th:case="'confirm'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path></svg>
+        <span>The two passwords don't match.</span>
+      </p>
+      <p class="note err" role="alert" th:case="'taken'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path></svg>
+        <span>That name is taken. Pick another.</span>
+      </p>
+      <p class="note wait" role="alert" th:case="'throttled'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
+        <span>Too many sign-ups from here. Try again in an hour.</span>
+      </p>
+      <p class="note wait" role="alert" th:case="'day'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
+        <span>Sign-ups are full for today. Try again tomorrow.</span>
+      </p>
+      <p class="note wait" role="alert" th:case="'full'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
+        <span>Too many people are waiting already. Try again later.</span>
+      </p>
+      <p class="note wait" role="alert" th:case="'busy'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
+        <span>Busy for a moment. Try again in a few seconds.</span>
+      </p>
+      <p class="note wait" role="alert" th:case="'unavailable'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
+        <span>Accounts are down for a moment. Try again shortly.</span>
+      </p>
+    </th:block>
+
+    <input type="hidden" name="next" th:value="${next}">
+
+    <label for="u">Username</label>
+    <input id="u" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none"
+           minlength="3" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,31}" required
+           th:value="${username}" autofocus>
+    <p class="hint">3 to 32 of a-z, 0-9 . _ -</p>
+
+    <label for="p">Password</label>
+    <input id="p" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+
+    <label for="c">Password again</label>
+    <input id="c" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+
+    <button type="submit">Ask for access</button>
+  </form>
+
+  <nav class="alt">
+    <a th:href="@{/(next=${next})}" href="/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
+      <span>Back to sign in</span>
+    </a>
+  </nav>
+</div>
+
+<footer>
+  <span class="where">The owner lets you in</span>
+  <span>One VPS</span>
+</footer>
+
+<script>
+(function () {
+  var field = document.getElementById('field');
+  document.addEventListener('visibilitychange', function () {
+    field.classList.toggle('rest', document.hidden);
+  });
+})();
+</script>
+
+<div id="osmosis-ver">@OSMOSIS_VERSION@</div>
+<script src="https://example.test/osmosis-badge.js"></script>
+<script src="https://example.test/osmosis-fit.js" defer></script>
+<script>
+  // iOS Safari only applies :active (the pressed look) once some touch listener exists.
+  document.addEventListener('touchstart', function () {}, { passive: true });
+</script>
+</body>
+</html>

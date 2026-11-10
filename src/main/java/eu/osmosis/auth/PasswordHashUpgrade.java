@@ -12,10 +12,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Moves the stored password hash to a stronger bcrypt setting. A hash can only be remade from the
- * password itself, and the one moment this service sees it is a correct sign-in, so that is when
- * it happens. The new hash replaces the {@code ADMIN_PASSWORD_HASH=} line in the settings file
- * the service is started from, so it survives restarts; the old file is kept beside it.
+ * Replaces the owner's stored password hash (an old bcrypt one, or a break-glass bcrypt hash root
+ * wrote in) with a peppered Argon2id one. A hash can only be remade from the password itself, and
+ * the one moment this service sees it is a correct sign-in, so that is when it happens. The new
+ * hash replaces the {@code ADMIN_PASSWORD_HASH=} line in the settings file the service is started
+ * from, so it survives restarts; the old file is kept beside it.
  */
 final class PasswordHashUpgrade {
 
@@ -23,16 +24,6 @@ final class PasswordHashUpgrade {
 
     private PasswordHashUpgrade() {}
 
-    /** The strength (cost) written into a "$2a$10$..." hash, or 10 when it can't be read. */
-    static int strength(String hash) {
-        try {
-            String[] parts = hash.split("\\$");
-            if (parts.length >= 3) return Integer.parseInt(parts[2]);
-        } catch (RuntimeException ignored) {
-            // fall through to the encoder default
-        }
-        return 10;
-    }
 
     /**
      * Writes {@code newHash} in place of the hash line in {@code file}, keeping any quotes around

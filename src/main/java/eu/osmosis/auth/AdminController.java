@@ -1,0 +1,256 @@
+package eu.osmosis.auth;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.ModelAndView;
+
+/**
+ * The admin dashboard, on its own host: every account, and the owner handing roles out. Only the
+ * owner gets in. Every change goes through the JSON API under /api/users, which takes only requests
+ * from this dashboard's own origin carrying the page's token. The server, not the page, refuses to
+ * give anyone the owner's role and refuses any change to the owner.
+ */
+@Controller
+@AdminHost
+public class AdminController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminController.class);
+
+    static final String CSRF_HEADER = "X-CSRF-Token";
+    private static final List<String> ICONS = List.of(
+            "favicon.svg", "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
+            "icon-maskable-512.png", "brand.css");
+
+    private final String ssoKey;
+    private final String owner;
+    private final Site site;
+    private final Access access;
+    private final UserStore store;
+
+    public AdminController(@Value("${SSO_SIGNING_KEY:}") String ssoKey,
+                           @Value("${app.admin.username:}") String owner,
+                           Site site, Access access, UserStore store) {
+        this.ssoKey = ssoKey;
+        this.owner = owner;
+        this.site = site;
+        this.access = access;
+        this.store = store;
+    }
+
+    @GetMapping("/")
+    public Object page(@CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                       HttpServletRequest request, HttpServletResponse response) {
+        SsoCookie.Identity id = access.identity(cookie);
+        if (id == null) {
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header(HttpHeaders.LOCATION, site.loginUrl() + "?next=" + LoginController.urlEncode(site.adminUrl()))
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .build();
+        }
+        if (!id.owner()) return LoginController.noAccessResponse(request, "admin:*", site.adminUrl(), site);
+        guard(response);
+        ModelAndView mv = new ModelAndView("admin");
+        mv.addObject("csrf", csrfToken(cookie));
+        mv.addObject("owner", owner);
+        mv.addObject("domain", site.domain());
+        mv.addObject("signOutUrl", site.logoutUrl(site.adminUrl()));
+        return mv;
+    }
+
+    /** The admin dashboard's own icons and colour, public like the login page's. */
+    @GetMapping({"/favicon.svg", "/favicon.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png",
+            "/icon-maskable-512.png", "/brand.css"})
+    public ResponseEntity<Resource> icon(HttpServletRequest request) {
+        String name = request.getRequestURI().substring(1);
+        if (!ICONS.contains(name)) return ResponseEntity.notFound().build();
+        MediaType type = name.endsWith(".svg") ? MediaType.valueOf("image/svg+xml")
+                : name.endsWith(".css") ? MediaType.valueOf("text/css") : MediaType.IMAGE_PNG;
+        return ResponseEntity.ok().contentType(type)
+                .cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePublic())
+                .body(new ClassPathResource("admin/" + name));
+    }
+
+    @GetMapping(value = "/api/users", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> users(@CookieValue(name = SsoCookie.NAME, required = false) String cookie) {
+        ResponseEntity<?> refused = ownerOnly(cookie);
+        if (refused != null) return refused;
+        List<Map<String, Object>> users = new ArrayList<>();
+        try {
+            for (UserStore.User u : store.all()) {
+                if (isOwner(u.username())) continue;
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("username", u.username());
+                m.put("role", Access.effectiveRole(u.role()));
+                m.put("createdAt", u.createdAt());
+                m.put("lastSignIn", u.lastSignIn());
+                users.add(m);
+            }
+        } catch (UserStore.Unavailable e) {
+            return json(503, Map.of("error", "unavailable"));
+        }
+        List<Map<String, Object>> roles = new ArrayList<>();
+        for (Map.Entry<String, List<String>> r : Roles.all().entrySet()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", r.getKey());
+            m.put("privileges", r.getValue());
+            m.put("reaches", r.getValue().stream().map(AdminController::describe).toList());
+            m.put("assignable", !Roles.OWNER.equals(r.getKey()));
+            roles.add(m);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("owner", Map.of("username", owner, "role", Roles.OWNER));
+        body.put("users", users);
+        body.put("roles", roles);
+        return json(200, body);
+    }
+
+    @PostMapping(value = "/api/users/{name}/role", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> setRole(@PathVariable String name,
+                                     @RequestBody(required = false) Map<String, Object> body,
+                                     @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                                     HttpServletRequest request) {
+        ResponseEntity<?> refused = changeAllowed(cookie, request, name);
+        if (refused != null) return refused;
+        Object r = body == null ? null : body.get("role");
+        if (r != null && !(r instanceof String)) return json(400, Map.of("error", "unknown role"));
+        String role = r == null || ((String) r).isEmpty() ? null : (String) r;
+        if (Roles.OWNER.equals(role)) return json(400, Map.of("error", "only the owner holds osmosis"));
+        if (role != null && !Roles.exists(role)) return json(400, Map.of("error", "unknown role"));
+        try {
+            if (!store.setRole(name, role)) return json(404, Map.of("error", "no such user"));
+        } catch (UserStore.Unavailable e) {
+            return json(503, Map.of("error", "unavailable"));
+        }
+        log.info("Owner changed an account's role to {}", role == null ? "none" : role);
+        return json(200, Map.of("ok", true));
+    }
+
+    @PostMapping(value = "/api/users/{name}/sign-out", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> signOutEverywhere(@PathVariable String name,
+                                               @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                                               HttpServletRequest request) {
+        ResponseEntity<?> refused = changeAllowed(cookie, request, name);
+        if (refused != null) return refused;
+        try {
+            if (!store.signOutEverywhere(name, Instant.now().getEpochSecond())) {
+                return json(404, Map.of("error", "no such user"));
+            }
+        } catch (UserStore.Unavailable e) {
+            return json(503, Map.of("error", "unavailable"));
+        }
+        log.info("Owner signed an account out everywhere");
+        return json(200, Map.of("ok", true));
+    }
+
+    @DeleteMapping(value = "/api/users/{name}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> remove(@PathVariable String name,
+                                    @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                                    HttpServletRequest request) {
+        ResponseEntity<?> refused = changeAllowed(cookie, request, name);
+        if (refused != null) return refused;
+        try {
+            if (!store.delete(name)) return json(404, Map.of("error", "no such user"));
+        } catch (UserStore.Unavailable e) {
+            return json(503, Map.of("error", "unavailable"));
+        }
+        log.info("Owner removed an account");
+        return json(200, Map.of("ok", true));
+    }
+
+    private boolean isOwner(String name) {
+        return name != null && name.toLowerCase(Locale.ROOT).equals(owner.toLowerCase(Locale.ROOT));
+    }
+
+    private ResponseEntity<?> ownerOnly(String cookie) {
+        SsoCookie.Identity id = access.identity(cookie);
+        if (id == null) return json(401, Map.of("error", "not signed in"));
+        if (!id.owner()) return json(403, Map.of("error", "no access"));
+        return null;
+    }
+
+    // A change needs the owner, this dashboard's exact origin and the page's token, and is never to
+    // the owner.
+    private ResponseEntity<?> changeAllowed(String cookie, HttpServletRequest request, String target) {
+        ResponseEntity<?> refused = ownerOnly(cookie);
+        if (refused != null) return refused;
+        String origin = request.getHeader("Origin");
+        String token = request.getHeader(CSRF_HEADER);
+        if (origin == null || !origin.equals(site.adminOrigin()) || token == null
+                || !MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8),
+                        csrfToken(cookie).getBytes(StandardCharsets.UTF_8))) {
+            log.warn("Admin change refused: wrong origin or token");
+            return json(403, Map.of("error", "csrf"));
+        }
+        if (isOwner(target)) return json(403, Map.of("error", "the owner can't be changed"));
+        return null;
+    }
+
+    // Bound to the very cookie the page was opened with, so it is useless to anyone without it and
+    // dies with it.
+    String csrfToken(String cookie) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(ssoKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] k = mac.doFinal("osmosis-admin-csrf".getBytes(StandardCharsets.UTF_8));
+            mac.init(new SecretKeySpec(k, "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(cookie.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException("HMAC-SHA256 unavailable", e);
+        }
+    }
+
+    // What a privilege lets someone do, in words for the roles legend.
+    static String describe(String privilege) {
+        if (Roles.ALL.equals(privilege)) return "Everything";
+        int colon = privilege.indexOf(':');
+        if (colon < 0) return privilege;
+        String app = Site.appName(privilege.substring(0, colon));
+        String action = privilege.substring(colon + 1);
+        return action.equals("*") ? app : app + " " + action;
+    }
+
+    private static void guard(HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        response.setHeader("X-Frame-Options", "DENY");
+        response.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+        response.setHeader("Referrer-Policy", "same-origin");
+    }
+
+    private static ResponseEntity<Object> json(int status, Object body) {
+        return ResponseEntity.status(status).header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .contentType(MediaType.APPLICATION_JSON).body(body);
+    }
+}

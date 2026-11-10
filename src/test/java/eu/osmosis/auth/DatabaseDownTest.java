@@ -1,0 +1,79 @@
+package eu.osmosis.auth;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+/**
+ * With PostgreSQL unreachable the service still starts, the owner still signs in and still reaches
+ * everything, and everyone else is told to try again -- never let in, never a stack trace.
+ */
+@SpringBootTest(properties = "osmosis.auth.failed-login-delay=0ms")
+@AutoConfigureMockMvc
+class DatabaseDownTest {
+
+    @DynamicPropertySource
+    static void login(DynamicPropertyRegistry r) {
+        TestLogin.registerDatabaseDown(r);
+    }
+
+    @Autowired
+    MockMvc mvc;
+
+    @Test
+    void theOwnerSignsInAndReachesEverything() throws Exception {
+        MvcResult r = mvc.perform(post("/login").param("username", TestLogin.USERNAME)
+                        .param("password", TestLogin.PASSWORD).param("next", "https://coder.example.test/"))
+                .andExpect(redirectedUrl("https://coder.example.test/"))
+                .andReturn();
+        String cookie = Accounts.ssoSet(r);
+        assertNotNull(cookie);
+        assertTrue(SsoCookie.validate(TestLogin.SSO_KEY, TestLogin.USERNAME, cookie, Accounts.now()).owner());
+
+        mvc.perform(get("/api/me").cookie(Accounts.owner()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.owner").value(true))
+                .andExpect(jsonPath("$.privileges[0]").value("*"));
+        mvc.perform(get("/verify").cookie(Accounts.owner())).andExpect(status().isNoContent());
+        mvc.perform(AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.owner()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("Who gets in")));
+    }
+
+    @Test
+    void everyoneElseIsAskedToTryAgain() throws Exception {
+        mvc.perform(get("/api/me").cookie(Accounts.user("guestie")))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().json("{\"error\":\"unavailable\"}"));
+        mvc.perform(get("/verify").cookie(Accounts.user("guestie"))).andExpect(status().isServiceUnavailable());
+        MvcResult r = mvc.perform(post("/login").param("username", "guestie").param("password", "whatever it is"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(Matchers.containsString("Accounts are down")))
+                .andReturn();
+        assertTrue(Accounts.ssoSet(r) == null);
+        mvc.perform(SignupTest.signup("192.0.2.1", "newcomer"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(Matchers.containsString("Accounts are down")));
+        mvc.perform(AdminDashboardTest.onAdmin(get("/api/users")).cookie(Accounts.owner()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").value("unavailable"));
+        // Nobody signed in is still just nobody.
+        mvc.perform(get("/api/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/verify")).andExpect(status().isFound());
+    }
+}

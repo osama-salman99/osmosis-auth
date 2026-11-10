@@ -1,17 +1,35 @@
 spring:
   application:
     name: osmosis-auth
+  # Every account but the owner's. Unreachable at start-up is fine: the app starts, the owner signs
+  # in, and the table is made once PostgreSQL answers (UserStore).
+  datasource:
+    # connectTimeout/socketTimeout (seconds): a dead database answers "down for a moment" fast.
+    url: ${OSMOSIS_AUTH_DB_URL:jdbc:postgresql://localhost:5432/osmosis_auth?connectTimeout=3&socketTimeout=10}
+    username: ${OSMOSIS_AUTH_DB_USER:osmosis_auth}
+    password: ${OSMOSIS_AUTH_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 1
+      # Wait for a free connection 3 s, not the default 30, so nothing hangs on a dead database.
+      connection-timeout: 3000
+      # Start even when the database does not answer.
+      initialization-fail-timeout: -1
+  sql:
+    init:
+      mode: never
 
 server:
   port: 8210
   address: 127.0.0.1
   # Caddy terminates TLS and forwards X-Forwarded-*; honour it so the cookie gets Secure and
-  # request.isSecure() is true.
+  # request.isSecure() is true, and so the admin host is told apart by the host asked for.
   forward-headers-strategy: framework
 
 app:
   admin:
     username: ${ADMIN_USERNAME:}
-    # The one place the password hash is used. Empty => fail closed (no login succeeds).
+    # The owner's hash (Argon2id, or bcrypt until the next correct sign-in upgrades it).
+    # Empty => fail closed (the owner cannot sign in).
     password-hash: ${ADMIN_PASSWORD_HASH:}
-# SSO_SIGNING_KEY is read directly from the environment in LoginController.
+# SSO_SIGNING_KEY and PASSWORD_PEPPER are read directly from the environment.

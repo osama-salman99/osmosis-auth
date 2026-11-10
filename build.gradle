@@ -23,8 +23,16 @@ dependencies {
     implementation project(':version-core')
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
-    // Just the BCrypt encoder — not the full security starter (we own the login flow).
+    // Just the password encoders (Argon2id, and BCrypt for old hashes) — not the full security
+    // starter (we own the login flow). Argon2 needs BouncyCastle; pinned to its newest release,
+    // checked against OSV (no known advisories for 1.86 on 2026-11-10).
     implementation 'org.springframework.security:spring-security-crypto'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.86'
+    // The accounts other than the owner live in the VPS's PostgreSQL. Plain JDBC, no JPA: one table.
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    runtimeOnly 'org.postgresql:postgresql'
+    // Tests run on an in-memory database in PostgreSQL mode instead.
+    testRuntimeOnly 'com.h2database:h2'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
@@ -37,7 +45,7 @@ dependencies {
 processResources {
     def osmosisVersion = (project.findProperty('osmosisVersion') ?: 'dev').toString()
     inputs.property('osmosisVersion', osmosisVersion)
-    filesMatching(['templates/login.html', 'osmosis-version']) {
+    filesMatching(['templates/*.html', 'osmosis-version']) {
         filter(ReplaceTokens, tokens: [OSMOSIS_VERSION: osmosisVersion])
     }
 }

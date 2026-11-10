@@ -1,6 +1,7 @@
 package eu.osmosis.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -17,17 +18,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * A correct sign-in moves a weaker stored hash up to the configured strength and saves it to the
- * settings file, so the next start uses it too. Strength 5 here (the test hash is 4) keeps it fast.
+ * A correct sign-in replaces the owner's old bcrypt hash with a peppered Argon2id one and saves it
+ * to the settings file, so the next start uses it too.
  */
-@SpringBootTest(properties = {"osmosis.auth.failed-login-delay=0ms", "osmosis.auth.bcrypt-strength=5"})
+@SpringBootTest(properties = "osmosis.auth.failed-login-delay=0ms")
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class HashUpgradeTest {
@@ -67,11 +67,14 @@ class HashUpgradeTest {
     }
 
     @Test
-    void aCorrectSignInSavesAStrongerHash() throws Exception {
+    void aCorrectSignInSavesAnArgon2idHash() throws Exception {
         signIn(TestLogin.PASSWORD, 302);
         String saved = savedHash();
-        assertEquals("05", saved.split("\\$")[2], "saved at the new strength");
-        assertTrue(new BCryptPasswordEncoder().matches(TestLogin.PASSWORD, saved), "still the same password");
+        assertTrue(saved.startsWith("$argon2id$v=19$m=65536,t=3,p=4$"), "saved as Argon2id at the contract's cost");
+        Passwords passwords = new Passwords(TestLogin.PEPPER);
+        assertTrue(passwords.matches(TestLogin.PASSWORD, saved), "still the same password");
+        assertFalse(new Passwords(TestLogin.PEPPER.replace('0', '1')).matches(TestLogin.PASSWORD, saved),
+                "useless without the pepper");
         assertTrue(Files.readString(FILE).contains("SSO_SIGNING_KEY=" + TestLogin.SSO_KEY + "\n"), "other lines kept");
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(FILE)));
         try (var s = Files.list(DIR)) {

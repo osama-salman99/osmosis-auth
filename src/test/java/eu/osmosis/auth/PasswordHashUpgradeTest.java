@@ -15,13 +15,6 @@ class PasswordHashUpgradeTest {
     Path dir;
 
     @Test
-    void readsTheStrength() {
-        assertEquals(10, PasswordHashUpgrade.strength("$2y$10$abc"));
-        assertEquals(12, PasswordHashUpgrade.strength("$2a$12$abc"));
-        assertEquals(10, PasswordHashUpgrade.strength("nonsense"));
-    }
-
-    @Test
     void keepsQuotesAndRefusesAFileWithoutTheLine() throws Exception {
         Path f = dir.resolve("a.env");
         Files.writeString(f, "X=1\nADMIN_PASSWORD_HASH='$2y$10$old'\n");

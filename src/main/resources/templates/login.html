@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
-<style>
+<style th:fragment="glass-style">
   /* ── Atmosphere ─────────────────────────────────────────────────────────
      The launcher at example.test is a field of coloured light with glass tiles
      floating on it, one light per service. This is the door you get pushed
@@ -288,6 +288,33 @@
     border-left-color: var(--amber);
   }
 
+  /* A quiet second way on: under the panel, an outlined text button. */
+  .alt {
+    display: flex; justify-content: center; margin-top: 14px;
+  }
+  .alt a, a.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 40px; padding: 0 16px;
+    border: 1px solid rgba(var(--lift),.16); border-radius: 12px;
+    font-size: 13px; font-weight: 500; color: var(--text); text-decoration: none;
+    background: var(--glass);
+    touch-action: manipulation;
+    transition: border-color 220ms ease, background 220ms ease;
+  }
+  .alt a svg, a.btn svg { width: 15px; height: 15px; flex: none; }
+  @media (hover: hover) and (pointer: fine) {
+      .alt a:hover, a.btn:hover {
+        border-color: color-mix(in srgb, var(--red) 55%, transparent);
+        background: var(--glass-hi);
+      }
+  }
+  .alt a:active, a.btn:active {
+    border-color: color-mix(in srgb, var(--red) 55%, transparent);
+    background: var(--glass-hi);
+    transition-duration: 60ms;
+  }
+  .alt a:focus-visible, a.btn:focus-visible { outline: none; border-color: var(--text); }
+
   footer {
     position: relative; z-index: 1;
     max-width: 420px; width: 100%;
@@ -333,7 +360,7 @@
 </head>
 <body>
 
-<div class="field" id="field" th:classappend="${error} ? 'fail' : (${throttled} or ${accountPaused} ? 'wait' : '')"></div>
+<div class="field" id="field" th:classappend="${error} ? 'fail' : (${throttled} or ${accountPaused} or ${busy} or ${unavailable} ? 'wait' : '')"></div>
 
 <div class="wrap">
   <header>
@@ -362,6 +389,18 @@
       </svg>
       <span>Too many wrong passwords lately. Sign in from a device you've used before, or try again in an hour.</span>
     </p>
+    <p class="note wait" role="alert" th:if="${busy}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
+      </svg>
+      <span>Busy for a moment. Try again in a few seconds.</span>
+    </p>
+    <p class="note wait" role="alert" th:if="${unavailable}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
+      </svg>
+      <span>Accounts are down for a moment. Try again shortly.</span>
+    </p>
 
     <input type="hidden" id="next" name="next" th:value="${next}" th:data-domain="${domain}">
 
@@ -373,6 +412,15 @@
 
     <button type="submit">Sign in</button>
   </form>
+
+  <nav class="alt">
+    <a th:href="@{/signup(next=${next})}" href="/signup">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="10" cy="8" r="3.5"></circle><path d="M3.5 19c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"></path><path d="M19 8v6M16 11h6"></path>
+      </svg>
+      <span>New here? Ask for an account</span>
+    </a>
+  </nav>
 </div>
 
 <footer>

@@ -3,47 +3,77 @@ package eu.osmosis.auth;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
- * A cap on wrong passwords for the whole account, whatever address they come from. The per-IP
+ * A cap on wrong passwords for each account, whatever address they come from. The per-IP
  * {@link LoginThrottle} cannot stop someone who rotates through many addresses; this can.
  *
- * <p>There is one account, so a plain account lockout would let anyone lock the real user out by
- * guessing wrong on purpose. Instead the cap only applies to devices that have never signed in:
- * a device that has (it carries a {@link KnownDevice} cookie) is never held by it and its typos are
- * not counted. During an attack only strangers are stopped. A new device has to wait until the
- * window has passed. Like the per-IP throttle it lives in memory and forgets on a restart.
+ * <p>A plain account lockout would let anyone lock the real person out by guessing wrong on
+ * purpose. Instead the cap only applies to devices that have never signed in to that account: a
+ * device that has (it carries a {@link KnownDevice} mark) is never held by it and its typos are not
+ * counted. During an attack only strangers are stopped. A new device has to wait until the window
+ * has passed. Each account has its own count, so guessing at one never holds another, and names
+ * with no account are counted like any other so the cap says nothing about which names exist.
+ * Like the per-IP throttle it lives in memory and forgets on a restart.
  */
 @Component
 public class AccountThrottle {
 
-    // About 720 guesses a day at most, instead of 10 per 5 minutes for every address an attacker owns.
+    // About 720 guesses a day at most per account, instead of 10 per 5 minutes for every address
+    // an attacker owns.
     static final int MAX_FAILURES = 30;
     static final Duration WINDOW = Duration.ofHours(1);
+    // Bounds the memory a flood of made-up names can take; the owner's count is never evicted.
+    static final int MAX_TRACKED_ACCOUNTS = 5000;
+    static final String OWNER_KEY = "owner";
 
-    private final Deque<Long> failures = new ArrayDeque<>();
+    private final Map<String, Deque<Long>> failures = new LinkedHashMap<>();
 
-    /** True while new devices have used up the account's wrong-password budget for this window. */
-    public synchronized boolean isBlocked() {
-        prune();
-        return failures.size() >= MAX_FAILURES;
+    /** The count an account is kept under: the owner's, or a typed name's (already lower-cased). */
+    static String key(boolean owner, String name) {
+        if (owner) return OWNER_KEY;
+        String n = name == null ? "" : name;
+        return "u:" + (n.length() > 64 ? n.substring(0, 64) : n);
     }
 
-    /** Count one wrong password from a device that has never signed in. */
-    public synchronized void recordFailure() {
-        prune();
-        failures.addLast(System.currentTimeMillis());
-        while (failures.size() > MAX_FAILURES) failures.removeFirst();
+    /** True while new devices have used up this account's wrong-password budget for this window. */
+    public synchronized boolean isBlocked(String account) {
+        Deque<Long> d = failures.get(account);
+        if (d == null) return false;
+        prune(d);
+        return d.size() >= MAX_FAILURES;
     }
 
-    /** A correct password from any device: the real user is here, so the count starts over. */
-    public synchronized void reset() {
-        failures.clear();
+    /** Count one wrong password at this account from a device that has never signed in to it. */
+    public synchronized void recordFailure(String account) {
+        Deque<Long> d = failures.remove(account); // re-inserted last: the map stays oldest-first
+        if (d == null) d = new ArrayDeque<>();
+        prune(d);
+        d.addLast(System.currentTimeMillis());
+        while (d.size() > MAX_FAILURES) d.removeFirst();
+        failures.put(account, d);
+        evict();
     }
 
-    private void prune() {
+    /** A correct password for this account: its owner is here, so its count starts over. */
+    public synchronized void reset(String account) {
+        failures.remove(account);
+    }
+
+    private void evict() {
+        if (failures.size() <= MAX_TRACKED_ACCOUNTS) return;
+        Iterator<Map.Entry<String, Deque<Long>>> it = failures.entrySet().iterator();
+        while (failures.size() > MAX_TRACKED_ACCOUNTS && it.hasNext()) {
+            if (!it.next().getKey().equals(OWNER_KEY)) it.remove();
+        }
+    }
+
+    private static void prune(Deque<Long> d) {
         long cutoff = System.currentTimeMillis() - WINDOW.toMillis();
-        while (!failures.isEmpty() && failures.peekFirst() < cutoff) failures.removeFirst();
+        while (!d.isEmpty() && d.peekFirst() < cutoff) d.removeFirst();
     }
 }

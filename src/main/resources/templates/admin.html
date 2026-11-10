@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Admin">
+<meta name="csrf" th:content="${csrf}" content="">
+<title>Admin</title>
+<link rel="stylesheet" href="/brand.css">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
+<style th:replace="~{login :: glass-style}"></style>
+<style>
+  /* The same room as the login page, lit by the admin dashboard's own colour (from its
+     /brand.css): every source in the field is a shade of it. */
+  .field {
+    --ember: color-mix(in srgb, var(--brand) 55%, var(--brand-deep));
+    --rose: color-mix(in srgb, var(--brand) 80%, var(--brand-deep));
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .panel + .panel { margin-top: 16px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 26px; padding: 0 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 500; white-space: nowrap;
+    color: var(--soft);
+    border: 1px solid rgba(var(--lift),.14);
+    background: rgba(var(--lift),.05);
+  }
+  .chip svg { width: 13px; height: 13px; flex: none; }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+  .chip.role {
+    color: var(--brand-ink);
+    border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+    background: color-mix(in srgb, var(--brand) 12%, transparent);
+  }
+  .chip.waiting {
+    color: var(--wait-ink);
+    border-color: color-mix(in srgb, var(--amber) 36%, transparent);
+    background: color-mix(in srgb, var(--amber) 12%, transparent);
+  }
+
+  .users { list-style: none; margin: 10px 0 0; padding: 0; }
+  .user {
+    display: grid; grid-template-columns: 1fr; gap: 10px;
+    padding: 14px 0;
+    border-top: 1px solid rgba(var(--lift),.08);
+  }
+  .user:first-child { border-top: 0; }
+  @media (min-width: 560px) {
+    .user { grid-template-columns: 1fr auto; align-items: center; }
+  }
+  .who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .name { font-size: 15px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; margin-right: 2px; }
+  .controls { display: flex; align-items: center; gap: 8px; }
+
+  /* 16px, or iOS zooms the page in on focus. */
+  select {
+    height: 40px; min-width: 128px; padding: 0 12px;
+    font-family: inherit; font-size: 16px; font-weight: 500; color: var(--text);
+    background: var(--glass);
+    border: 1px solid rgba(var(--lift),.14); border-radius: 12px;
+    outline: none;
+    transition: border-color 220ms ease, background 220ms ease;
+  }
+  select:focus-visible { border-color: color-mix(in srgb, var(--brand) 65%, transparent); }
+  select option { color: #1E1729; }
+
+  .icon {
+    width: 40px; height: 40px; margin: 0; padding: 0; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 12px;
+    border: 1px solid rgba(var(--lift),.14);
+    background: var(--glass);
+    color: var(--text);
+    box-shadow: none;
+    transition: border-color 220ms ease, background 220ms ease, color 220ms ease;
+  }
+  .icon svg { width: 17px; height: 17px; }
+  @media (hover: hover) and (pointer: fine) {
+      .icon:hover {
+        background: var(--glass-hi); transform: none; box-shadow: none;
+        border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+      }
+      .icon.danger:hover { border-color: color-mix(in srgb, var(--ember) 60%, transparent); color: var(--err-ink); }
+  }
+  .icon:active {
+    background: var(--glass-hi); transform: scale(.96); box-shadow: none;
+    border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+    transition-duration: 60ms;
+  }
+  .icon:focus-visible { background: var(--glass-hi); transform: none; box-shadow: none; border-color: var(--text); }
+  /* Remove asks twice: the first press turns it red, a second within a few seconds removes. */
+  .icon.danger.sure {
+    width: auto; padding: 0 12px; gap: 6px; font-size: 13px; font-weight: 800;
+    color: #FFF; background: var(--ember); border-color: var(--ember);
+  }
+  .icon.done { color: var(--brand-ink); border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
+  .icon[disabled], select[disabled] { opacity: .5; }
+
+  .legend { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .legend .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .legend .arrow { width: 14px; height: 14px; color: var(--soft); flex: none; }
+
+  .empty { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; color: var(--soft); font-size: 13px; }
+  .empty svg { width: 16px; height: 16px; }
+  .note[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="field" id="field"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 class="mark">Admin</h1>
+      <p class="tag">Who gets in</p>
+    </div>
+    <a class="btn" th:href="${signOutUrl}" href="/logout" title="Sign out of every osmosis app on this device">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
+      <span>Sign out</span>
+    </a>
+  </header>
+
+  <section class="panel">
+    <div class="head">
+      <span class="label"><span class="pip"></span>Accounts</span>
+      <span class="chip" id="count" hidden title="Accounts waiting for a role">
+        <span class="dot"></span><span></span>
+      </span>
+    </div>
+    <p class="note wait" role="alert" id="problem" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
+      <span></span>
+    </p>
+    <ul class="users" id="users">
+      <li class="user">
+        <div class="who">
+          <span class="name" th:text="${owner}">osmosis</span>
+          <span class="chip role" title="The owner: everything, always"><span class="dot"></span>osmosis</span>
+        </div>
+      </li>
+    </ul>
+    <p class="empty" id="empty" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="8" r="3.5"></circle><path d="M3.5 19c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"></path></svg>
+      <span>No sign-ups yet</span>
+    </p>
+  </section>
+
+  <section class="panel">
+    <span class="label"><span class="pip"></span>Roles</span>
+    <div class="legend" id="legend"></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var csrf = document.querySelector('meta[name=csrf]').getAttribute('content');
+  var list = document.getElementById('users');
+  var ownerRow = list.firstElementChild;
+  var problem = document.getElementById('problem');
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function icon(paths) {
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2');
+    s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+    s.setAttribute('aria-hidden', 'true');
+    paths.forEach(function (d) {
+      var p = document.createElementNS(NS, d.charAt(0) === 'c' ? 'circle' : 'path');
+      if (d.charAt(0) === 'c') {
+        var n = d.slice(1).split(',');
+        p.setAttribute('cx', n[0]); p.setAttribute('cy', n[1]); p.setAttribute('r', n[2]);
+      } else p.setAttribute('d', d);
+      s.appendChild(p);
+    });
+    return s;
+  }
+  var CLOCK = ['c12,12,9', 'M12 7.5V12l3 2'];
+  var DOOR = ['M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3', 'M14 16l4-4-4-4', 'M18 12H8'];
+  var TRASH = ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12', 'M9 7V4h6v3'];
+  var CHECK = ['M5 12.5l4.5 4.5L19 7.5'];
+  var ARROW = ['M5 12h14', 'M13 6l6 6-6 6'];
+
+  function ago(sec) {
+    if (!sec) return 'never';
+    var d = Math.max(0, Math.floor(Date.now() / 1000) - sec);
+    if (d < 60) return 'now';
+    if (d < 3600) return Math.floor(d / 60) + 'm';
+    if (d < 86400) return Math.floor(d / 3600) + 'h';
+    if (d < 86400 * 14) return Math.floor(d / 86400) + 'd';
+    if (d < 86400 * 365) return Math.floor(d / (86400 * 7)) + 'w';
+    return Math.floor(d / (86400 * 365)) + 'y';
+  }
+  function when(sec) {
+    return new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  function say(text) {
+    problem.querySelector('span').textContent = text || '';
+    problem.hidden = !text;
+  }
+
+  function call(method, path, body) {
+    var opts = { method: method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'Accept': 'application/json' } };
+    if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    return fetch(path, opts).then(function (r) {
+      if (r.status === 401) { location.reload(); throw new Error('signed out'); }
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
+    });
+  }
+  function failed(res) {
+    if (res.status === 503) say('Accounts are down for a moment. Try again shortly.');
+    else if (res.body && res.body.error === 'csrf') say('Reload the page and try again.');
+    else say('That didn’t save. Try again.');
+  }
+
+  var roles = [];
+
+  function row(u) {
+    var li = el('li', 'user');
+    li.dataset.name = u.username;
+    var who = el('div', 'who');
+    var name = el('span', 'name', u.username);
+    name.title = 'Signed up ' + when(u.createdAt);
+    who.appendChild(name);
+    if (u.role) {
+      var rc = el('span', 'chip role'); rc.appendChild(el('span', 'dot')); rc.appendChild(document.createTextNode(u.role));
+      rc.title = 'Role';
+      who.appendChild(rc);
+    } else {
+      var wc = el('span', 'chip waiting'); wc.appendChild(el('span', 'dot')); wc.appendChild(document.createTextNode('waiting'));
+      wc.title = 'No role yet: can’t open anything';
+      who.appendChild(wc);
+    }
+    var cc = el('span', 'chip'); cc.appendChild(icon(CLOCK)); cc.appendChild(document.createTextNode(ago(u.lastSignIn)));
+    cc.title = u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in';
+    who.appendChild(cc);
+    li.appendChild(who);
+
+    var controls = el('div', 'controls');
+    var sel = el('select');
+    sel.setAttribute('aria-label', 'Role for ' + u.username);
+    var none = el('option', null, 'No role'); none.value = ''; sel.appendChild(none);
+    roles.forEach(function (r) {
+      var o = el('option', null, r.name); o.value = r.name;
+      if (!r.assignable) o.disabled = true;
+      sel.appendChild(o);
+    });
+    sel.value = u.role || '';
+    sel.addEventListener('change', function () {
+      var was = u.role || '';
+      sel.disabled = true;
+      call('POST', '/api/users/' + encodeURIComponent(u.username) + '/role', { role: sel.value || null })
+        .then(function (res) {
+          sel.disabled = false;
+          if (res.status === 200) { say(''); load(); } else { sel.value = was; failed(res); }
+        }).catch(function () { sel.disabled = false; sel.value = was; say('That didn’t save. Try again.'); });
+    });
+    controls.appendChild(sel);
+
+    var out = el('button', 'icon'); out.type = 'button';
+    out.title = 'Sign out everywhere'; out.setAttribute('aria-label', 'Sign ' + u.username + ' out everywhere');
+    out.appendChild(icon(DOOR));
+    out.addEventListener('click', function () {
+      out.disabled = true;
+      call('POST', '/api/users/' + encodeURIComponent(u.username) + '/sign-out').then(function (res) {
+        out.disabled = false;
+        if (res.status !== 200) { failed(res); return; }
+        say('');
+        out.replaceChildren(icon(CHECK)); out.classList.add('done');
+        setTimeout(function () { out.replaceChildren(icon(DOOR)); out.classList.remove('done'); }, 1600);
+      }).catch(function () { out.disabled = false; say('That didn’t save. Try again.'); });
+    });
+    controls.appendChild(out);
+
+    var rm = el('button', 'icon danger'); rm.type = 'button';
+    rm.title = 'Remove account'; rm.setAttribute('aria-label', 'Remove ' + u.username);
+    rm.appendChild(icon(TRASH));
+    var sureTimer = null;
+    rm.addEventListener('click', function () {
+      if (!rm.classList.contains('sure')) {
+        rm.classList.add('sure'); rm.appendChild(el('span', null, 'Remove'));
+        sureTimer = setTimeout(function () { rm.classList.remove('sure'); rm.replaceChildren(icon(TRASH)); }, 3500);
+        return;
+      }
+      clearTimeout(sureTimer);
+      rm.disabled = true;
+      call('DELETE', '/api/users/' + encodeURIComponent(u.username)).then(function (res) {
+        if (res.status === 200 || res.status === 404) { say(''); load(); } else { rm.disabled = false; failed(res); }
+      }).catch(function () { rm.disabled = false; say('That didn’t save. Try again.'); });
+    });
+    controls.appendChild(rm);
+    li.appendChild(controls);
+    return li;
+  }
+
+  function legend() {
+    var box = document.getElementById('legend');
+    box.replaceChildren();
+    roles.forEach(function (r) {
+      var line = el('div', 'row');
+      var c = el('span', 'chip role'); c.appendChild(el('span', 'dot')); c.appendChild(document.createTextNode(r.name));
+      line.appendChild(c);
+      var a = icon(ARROW); a.setAttribute('class', 'arrow'); line.appendChild(a);
+      r.reaches.forEach(function (what) { line.appendChild(el('span', 'chip', what)); });
+      box.appendChild(line);
+    });
+  }
+
+  function busy() {
+    var a = document.activeElement;
+    return a && list.contains(a) && (a.tagName === 'SELECT' || a.classList.contains('sure'));
+  }
+
+  function load() {
+    return fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) {
+        if (r.status === 401 || r.status === 403) { location.reload(); return null; }
+        if (r.status !== 200) { say('Accounts are down for a moment. Try again shortly.'); return null; }
+        return r.json();
+      })
+      .then(function (data) {
+        if (!data) return;
+        roles = data.roles || [];
+        legend();
+        if (busy()) return; // never redraw the list under a finger
+        while (ownerRow.nextSibling) list.removeChild(ownerRow.nextSibling);
+        data.users.forEach(function (u) { list.appendChild(row(u)); });
+        document.getElementById('empty').hidden = data.users.length > 0;
+        var waiting = data.users.filter(function (u) { return !u.role; }).length;
+        var count = document.getElementById('count');
+        count.hidden = waiting === 0;
+        count.className = 'chip waiting';
+        count.lastElementChild.textContent = waiting + ' waiting';
+      })
+      .catch(function () { say('Can’t reach the server. Retrying.'); });
+  }
+
+  load();
+  setInterval(function () { if (!document.hidden) load(); }, 30000);
+  var field = document.getElementById('field');
+  document.addEventListener('visibilitychange', function () {
+    field.classList.toggle('rest', document.hidden);
+    if (!document.hidden) load();
+  });
+})();
+</script>
+
+<div id="osmosis-ver">@OSMOSIS_VERSION@</div>
+<script src="https://example.test/osmosis-badge.js"></script>
+<script src="https://example.test/osmosis-fit.js" defer></script>
+<script>
+  // iOS Safari only applies :active (the pressed look) once some touch listener exists.
+  document.addEventListener('touchstart', function () {}, { passive: true });
+</script>
+</body>
+</html>
