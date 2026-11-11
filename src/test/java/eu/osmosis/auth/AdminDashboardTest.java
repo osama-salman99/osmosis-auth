@@ -294,7 +294,7 @@ class AdminDashboardTest {
     @Test
     void theDashboardsIconsArePublicAndItsOwn() throws Exception {
         for (String name : new String[] {"favicon.svg", "favicon.png", "apple-touch-icon.png", "icon-192.png",
-                "icon-512.png", "icon-maskable-512.png", "brand.css", "manifest.json", "startup-light.png",
+                "icon-512.png", "icon-maskable-512.png", "brand.css", "manifest.json",
                 "startup-dark.png"}) {
             byte[] served = mvc.perform(onAdmin(get("/" + name)))
                     .andExpect(status().isOk())

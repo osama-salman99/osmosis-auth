@@ -48,7 +48,7 @@ public class AdminController {
     static final String CSRF_HEADER = "X-CSRF-Token";
     private static final List<String> ICONS = List.of(
             "favicon.svg", "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
-            "icon-maskable-512.png", "brand.css", "manifest.json", "startup-light.png", "startup-dark.png");
+            "icon-maskable-512.png", "brand.css", "manifest.json", "startup-dark.png");
 
     private final String ssoKey;
     private final String owner;
@@ -88,7 +88,7 @@ public class AdminController {
 
     /** The admin dashboard's own icons, colour, home-screen manifest and start-up screens, public like the login page's. */
     @GetMapping({"/favicon.svg", "/favicon.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png",
-            "/icon-maskable-512.png", "/brand.css", "/manifest.json", "/startup-light.png", "/startup-dark.png"})
+            "/icon-maskable-512.png", "/brand.css", "/manifest.json", "/startup-dark.png"})
     public ResponseEntity<Resource> icon(HttpServletRequest request) {
         String name = request.getRequestURI().substring(1);
         if (!ICONS.contains(name)) return ResponseEntity.notFound().build();
