@@ -1,5 +1,6 @@
 package eu.osmosis.auth;
 
+import org.springframework.test.context.bean.override.convention.TestBean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -30,8 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
  */
 @SpringBootTest(properties = {
         "osmosis.auth.failed-login-delay=0ms",
-        "osmosis.auth.client-ip-header=CF-Connecting-IP",
-        "osmosis.auth.hash-wait=200ms"})
+        "osmosis.auth.client-ip-header=CF-Connecting-IP"})
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class UserSignInTest {
@@ -47,7 +47,7 @@ class UserSignInTest {
     MockMvc mvc;
     @Autowired
     UserStore store;
-    @Autowired
+    @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswordsQuickBusy")
     Passwords passwords;
 
     @BeforeEach

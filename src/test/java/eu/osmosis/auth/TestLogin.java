@@ -1,5 +1,6 @@
 package eu.osmosis.auth;
 
+import java.time.Duration;
 import java.util.UUID;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -15,6 +16,20 @@ final class TestLogin {
     static final String PEPPER = "test-pepper-0123456789abcdef-0123456789abcdef";
 
     private TestLogin() {}
+
+    /**
+     * The service's password checks at a tiny Argon2id cost (64 KiB, one pass), for the tests that sign
+     * in dozens of times: at the real cost those runs took most of the build. HashUpgradeTest and
+     * PasswordsTest keep the real cost, which is what they check. Used through {@code @TestBean}.
+     */
+    static Passwords cheapPasswords() {
+        return new Passwords(PEPPER, Duration.ofSeconds(5), 64, 1);
+    }
+
+    /** As {@link #cheapPasswords}, but a busy check gives up after 200 ms (the busy-slot test). */
+    static Passwords cheapPasswordsQuickBusy() {
+        return new Passwords(PEPPER, Duration.ofMillis(200), 64, 1);
+    }
 
     /** A fresh in-memory database that speaks PostgreSQL's dialect, one per test context. */
     static String h2Url() {

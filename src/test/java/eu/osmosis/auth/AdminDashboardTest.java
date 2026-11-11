@@ -1,5 +1,6 @@
 package eu.osmosis.auth;
 
+import org.springframework.test.context.bean.override.convention.TestBean;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -55,7 +56,7 @@ class AdminDashboardTest {
     MockMvc mvc;
     @Autowired
     UserStore store;
-    @Autowired
+    @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswords")
     Passwords passwords;
 
     Cookie owner;

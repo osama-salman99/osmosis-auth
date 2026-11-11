@@ -1,5 +1,6 @@
 package eu.osmosis.auth;
 
+import org.springframework.test.context.bean.override.convention.TestBean;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,6 +27,10 @@ import org.springframework.test.web.servlet.MvcResult;
 @SpringBootTest(properties = "osmosis.auth.failed-login-delay=0ms")
 @AutoConfigureMockMvc
 class DatabaseDownTest {
+
+    // Cheap Argon2id: these tests sign in many times and are not about the hash cost.
+    @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswords")
+    Passwords passwords;
 
     @DynamicPropertySource
     static void login(DynamicPropertyRegistry r) {

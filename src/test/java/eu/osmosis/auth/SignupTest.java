@@ -1,5 +1,6 @@
 package eu.osmosis.auth;
 
+import org.springframework.test.context.bean.override.convention.TestBean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -67,7 +68,7 @@ class SignupTest {
     MockMvc mvc;
     @Autowired
     UserStore store;
-    @Autowired
+    @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswords")
     Passwords passwords;
 
     @BeforeEach
@@ -115,7 +116,8 @@ class SignupTest {
         assertNull(u.role(), "no role until the owner gives one");
         assertNull(u.lastSignIn());
         assertEquals(u.createdAt(), u.sessionsValidAfter());
-        assertTrue(u.passwordHash().startsWith("$argon2id$v=19$m=65536,t=3,p=4$"));
+        // Argon2id; the full cost (m=65536,t=3,p=4) is checked by HashUpgradeTest against the real bean.
+        assertTrue(u.passwordHash().startsWith("$argon2id$v=19$"));
         assertTrue(passwords.matches("s3cret-enough", u.passwordHash()));
 
         String push = PUSHES.poll(5, TimeUnit.SECONDS);

@@ -45,8 +45,7 @@ public class Passwords {
         }
     }
 
-    private final Argon2PasswordEncoder argon2 =
-            new Argon2PasswordEncoder(SALT_BYTES, HASH_BYTES, PARALLELISM, MEMORY_KIB, ITERATIONS);
+    private final Argon2PasswordEncoder argon2;
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder();
     private final byte[] pepper;
     private final Semaphore slots = new Semaphore(MAX_AT_ONCE, true);
@@ -58,6 +57,14 @@ public class Passwords {
     public Passwords(@Value("${PASSWORD_PEPPER:}") String pepper,
                      // How long a check waits for one of the two slots before the 503.
                      @Value("${osmosis.auth.hash-wait:5s}") Duration wait) {
+        this(pepper, wait, MEMORY_KIB, ITERATIONS);
+    }
+
+    /**
+     * Only for tests that sign in many times and are not about the hash itself: a smaller Argon2id
+     * run. Not reachable from any setting; the service always uses the constructor above.
+     */
+    Passwords(String pepper, Duration wait, int memoryKib, int iterations) {
         byte[] p = pepper == null ? new byte[0] : pepper.getBytes(StandardCharsets.UTF_8);
         if (p.length < MIN_PEPPER_BYTES) {
             // Never says what it was given, only that it is not enough.
@@ -66,6 +73,7 @@ public class Passwords {
                     + "Set it in the service's environment (e.g. openssl rand -hex 32).");
         }
         this.pepper = p;
+        this.argon2 = new Argon2PasswordEncoder(SALT_BYTES, HASH_BYTES, PARALLELISM, memoryKib, iterations);
         this.waitMs = wait.toMillis();
         this.dummyHash = argon2.encode(peppered("no-such-account-" + UUID.randomUUID()));
     }

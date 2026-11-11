@@ -1,5 +1,6 @@
 package eu.osmosis.auth;
 
+import org.springframework.test.context.bean.override.convention.TestBean;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,6 +30,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class OwnerOnlyCookieTest {
+
+    // Cheap Argon2id: these tests sign in many times and are not about the hash cost.
+    @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswords")
+    Passwords passwords;
 
     @DynamicPropertySource
     static void login(DynamicPropertyRegistry r) {
