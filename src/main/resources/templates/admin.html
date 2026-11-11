@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F3F8FD" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A1520" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F4F8FC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B1520" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Admin">
@@ -20,40 +20,36 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/startup-dark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/brand.css">
 <style>
-  /* Baby blue and white, kept plain: a pale page, white cards, one blue for everything that acts.
-     The blue itself comes from /brand.css (--brand, --brand-ink), written from the icon's colour. */
+  /* A plain working tool in baby blue and white: one table, square-ish corners, hairlines, no shadows,
+     every column lined up across every row. The blue comes from /brand.css (--brand, --brand-ink). */
   :root {
-    --page: #F3F8FD;
+    --page: #F4F8FC;
     --card: #FFFFFF;
-    --line: #DCE7F2;
-    --line-soft: #EAF1F8;
-    --text: #0E2238;
-    --soft: #5A6E84;
-    --tint: #E6F2FD;          /* baby blue wash: avatars, the role badge */
+    --head: #EDF5FD;          /* the table's header band: the palest baby blue */
+    --line: #D5E2EF;
+    --line-soft: #E6EEF6;
+    --text: #0F2133;
+    --soft: #5B6D80;
     --on-brand: #0B2540;      /* text on a baby-blue fill */
-    --wait: #B26A00;
-    --wait-tint: #FFF4E0;
-    --danger: #C62F3C;
-    --danger-tint: #FDECEE;
-    --shadow: 0 1px 2px rgba(14, 34, 56, .05), 0 4px 16px rgba(14, 34, 56, .04);
+    --wait: #A35F00;
+    --danger: #C0303B;
+    --r: 6px;                 /* one corner size for every container and button */
+    --x: 16px;                /* one inset: every cell, heading and the header line up on it */
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --page: #0A1520;
-      --card: #101E2C;
-      --line: #1E3247;
-      --line-soft: #172839;
-      --text: #E6F0FA;
-      --soft: #8FA4BA;
-      --tint: #16304A;
-      --wait: #F2B550;
-      --wait-tint: #2E2410;
-      --danger: #FF7A85;
-      --danger-tint: #33171B;
-      --shadow: none;
+      --page: #0B1520;
+      --card: #101D2A;
+      --head: #13263A;
+      --line: #22374C;
+      --line-soft: #1A2C3E;
+      --text: #E5EEF7;
+      --soft: #8EA2B6;
+      --wait: #F0B04A;
+      --danger: #FF7C86;
     }
   }
 
@@ -62,18 +58,19 @@
   body {
     background: var(--page);
     color: var(--text);
-    font: 500 15px/1.4 Manrope, system-ui, -apple-system, sans-serif;
+    font: 400 15px/1.4 Inter, system-ui, -apple-system, sans-serif;
+    font-feature-settings: "tnum" 1, "cv11" 1;
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
   }
   .page {
     padding:
-      calc(clamp(18px, 4vw, 40px) + env(safe-area-inset-top))
+      calc(clamp(16px, 4vw, 40px) + env(safe-area-inset-top))
       calc(16px + env(safe-area-inset-right))
       calc(72px + env(safe-area-inset-bottom))
       calc(16px + env(safe-area-inset-left));
   }
-  .wrap { max-width: 760px; margin: 0 auto; }
+  .wrap { max-width: 820px; margin: 0 auto; }
 
   /* As an iPhone home-screen app, iOS keeps fixed things inside the first 812pt of an 874pt screen
      unless the page is exactly 100vh tall, so the page scrolls inside a 100vh box (as Cart does),
@@ -86,139 +83,130 @@
   }
   /* iOS 27 blurs the top ~98pt of a home-screen app, so there the title starts 1.75rem lower. */
   @media (display-mode: standalone) and (orientation: portrait) {
-    .page { padding-top: calc(clamp(18px, 4vw, 40px) + env(safe-area-inset-top) + 1.75rem); }
+    .page { padding-top: calc(clamp(16px, 4vw, 40px) + env(safe-area-inset-top) + 1.75rem); }
   }
 
-  /* Top bar */
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
-  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .brand img { width: 34px; height: 34px; flex: none; }
-  h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  /* Header: logo and title on the left edge, sign-out on the right, one rule under both. */
+  .top {
+    display: flex; align-items: center; gap: 12px;
+    padding-bottom: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--line);
+  }
+  .top img { width: 28px; height: 28px; flex: none; display: block; }
+  h1 { margin: 0; flex: 1; font-size: 22px; font-weight: 700; letter-spacing: -.015em; line-height: 28px; }
 
-  /* Buttons */
+  /* Buttons: one height, one corner, one border. */
   button, .btn { font: inherit; }
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    height: 40px; padding: 0 14px; border-radius: 10px;
-    font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; padding: 0 12px; border-radius: var(--r);
+    font-size: 14px; font-weight: 500; line-height: 1; text-decoration: none; white-space: nowrap;
     color: var(--text); background: var(--card);
     border: 1px solid var(--line); cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 60ms ease;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
   }
-  .btn svg { width: 17px; height: 17px; flex: none; }
-  .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
-  .btn.square { width: 40px; padding: 0; }
-  .btn.danger.sure { width: auto; padding: 0 12px; background: var(--danger); border-color: var(--danger); color: #FFF; }
+  .btn svg { width: 16px; height: 16px; flex: none; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
+  .btn.danger { color: var(--danger); }
+  .btn.danger.sure { background: var(--danger); border-color: var(--danger); color: #FFF; }
+  .btn.open { background: var(--head); border-color: var(--brand); }
   .btn.done { color: var(--brand-ink); border-color: var(--brand); }
-  .btn[disabled] { opacity: .5; cursor: default; }
-  .btn:focus-visible, select:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .btn:focus-visible, input:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) {
-    .btn:hover { border-color: var(--brand); }
-    .btn.primary:hover { filter: brightness(1.04); }
-    .btn.danger:hover { color: var(--danger); border-color: var(--danger); }
-    .btn.danger.sure:hover { color: #FFF; }
+    .btn:not([disabled]):hover { border-color: var(--brand-ink); }
+    .btn.primary:not([disabled]):hover { filter: brightness(1.04); }
+    .btn.danger:not([disabled]):hover { border-color: var(--danger); }
+    .row:hover > .cells { background: color-mix(in srgb, var(--head) 45%, transparent); }
   }
-  .btn:active { transform: scale(.97); border-color: var(--brand); transition-duration: 60ms; }
-
-  /* Figures at the top */
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
-  .stat {
-    display: flex; align-items: center; gap: 10px; min-width: 0;
-    padding: 12px 14px; border-radius: 12px;
-    background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
-  }
-  .stat .ico {
-    width: 34px; height: 34px; flex: none; border-radius: 9px;
-    display: inline-flex; align-items: center; justify-content: center;
-    background: var(--tint); color: var(--brand-ink);
-  }
-  .stat .ico svg { width: 18px; height: 18px; }
-  .stat b { display: block; font-size: 22px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-  .stat span { display: block; margin-top: 3px; font-size: 12px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .stat.alert .ico { background: var(--wait-tint); color: var(--wait); }
-  @media (max-width: 389px) { .stat { padding: 12px; } .stat .ico { display: none; } }
-  .stat.alert b { color: var(--wait); }
+  .btn:not([disabled]):active { background: var(--head); border-color: var(--brand-ink); transition-duration: 40ms; }
+  .btn.primary:not([disabled]):active { filter: brightness(.96); background: var(--brand); }
+  .btn.danger.sure:active { background: var(--danger); }
+  @media (pointer: coarse) { .btn { height: 40px; } }
 
   /* Sections */
-  section { margin-top: 26px; }
+  section { margin-top: 28px; }
+  section:first-of-type { margin-top: 0; }
   section[hidden] { display: none; }
-  h2 {
-    display: flex; align-items: center; gap: 8px;
-    margin: 0 0 10px 2px; font-size: 13px; font-weight: 700;
-    letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
-  }
-  h2 .n {
-    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 11px; letter-spacing: 0; background: var(--line-soft); color: var(--soft);
-  }
-  .waiting h2 .n { background: var(--wait-tint); color: var(--wait); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
-  .waiting .card { border-color: color-mix(in srgb, var(--wait) 35%, var(--line)); }
+  h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 20px; }
+  .waiting h2 { color: var(--wait); }
 
-  /* One person per row */
+  /* The table. Header and rows share one column template, so every value sits under its heading. */
+  .table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .waiting .table { border-color: color-mix(in srgb, var(--wait) 45%, var(--line)); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 112px 128px 92px; align-items: center; column-gap: 16px; padding: 0 var(--x); }
+  .waiting .cols { grid-template-columns: minmax(0, 1fr) 128px 300px; }
+  .thead {
+    height: 36px; background: var(--head); border-bottom: 1px solid var(--line);
+    font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--soft);
+  }
+  .thead .end, .cells .end { justify-self: end; }
   .rows { list-style: none; margin: 0; padding: 0; }
-  .row {
-    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px;
-    padding: 14px 16px; border-top: 1px solid var(--line-soft);
-  }
+  .row { border-top: 1px solid var(--line-soft); }
   .row:first-child { border-top: 0; }
-  .avatar {
-    width: 40px; height: 40px; border-radius: 50%;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 16px; font-weight: 800; background: var(--tint); color: var(--brand-ink);
-  }
-  .avatar.owner { background: var(--brand); color: var(--on-brand); }
-  .avatar.owner svg { width: 20px; height: 20px; }
-  .who { min-width: 0; }
-  .name { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
-  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
-  .actions { display: flex; align-items: center; gap: 8px; }
-  @media (max-width: 559px) {
-    .row { grid-template-columns: 40px minmax(0, 1fr); }
-    .actions { grid-column: 1 / -1; }
-    .actions select, .actions .grow { flex: 1; }
-  }
+  .cells { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
+  .name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  .meta { display: contents; }
+  .when { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: 14px; white-space: nowrap; }
+  .when svg { width: 14px; height: 14px; flex: none; }
+  .acts { display: flex; gap: 8px; justify-self: end; }
+  .lock { display: inline-flex; width: 36px; justify-content: center; color: var(--soft); }
+  .lock svg { width: 16px; height: 16px; }
 
-  /* Small labelled facts: a role badge, a waiting mark, a time with a clock */
-  .chip {
-    display: inline-flex; align-items: center; gap: 5px;
-    height: 22px; padding: 0 8px; border-radius: 6px;
-    font-size: 12px; font-weight: 600; white-space: nowrap;
-    color: var(--soft); background: var(--line-soft);
+  /* A role: small caps in a square outline, the same everywhere it appears. */
+  .tag {
+    display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 4px;
+    font-size: 11.5px; font-weight: 600; letter-spacing: .06em; line-height: 1; white-space: nowrap;
+    color: var(--brand-ink); background: var(--head); border: 1px solid color-mix(in srgb, var(--brand) 55%, var(--line));
   }
-  .chip svg { width: 12px; height: 12px; flex: none; }
-  .chip.role { color: var(--brand-ink); background: var(--tint); letter-spacing: .04em; font-weight: 700; }
-  .chip.wait { color: var(--wait); background: var(--wait-tint); }
+  .tag.none { color: var(--soft); background: transparent; border-color: var(--line); }
 
-  /* 16px, or iOS zooms the page in on focus. */
-  select {
-    height: 40px; min-width: 132px; padding: 0 34px 0 12px;
-    font: 600 16px Manrope, system-ui, sans-serif; color: var(--text);
-    background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6E84' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 10px center / 16px;
-    border: 1px solid var(--line); border-radius: 10px;
-    -webkit-appearance: none; appearance: none;
+  /* Edit panel: opens under its row, the role choices first, then the account's other actions. */
+  .edit { padding: 4px var(--x) var(--x); border-top: 1px dashed var(--line); background: color-mix(in srgb, var(--head) 40%, var(--card)); }
+  .edit[hidden] { display: none; }
+  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  legend { padding: 12px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+  .opt {
+    display: grid; grid-template-columns: 20px 112px minmax(0, 1fr); align-items: center; column-gap: 12px;
+    min-height: 44px; padding: 0 12px; margin-top: -1px;
+    background: var(--card); border: 1px solid var(--line); cursor: pointer;
   }
-  select[disabled] { opacity: .5; }
-  select option { color: #0E2238; background: #FFF; }
+  .opt:first-of-type { border-radius: var(--r) var(--r) 0 0; margin-top: 0; }
+  .opt:last-of-type { border-radius: 0 0 var(--r) var(--r); }
+  .opt:has(input:checked) { position: relative; border-color: var(--brand); background: var(--head); }
+  .opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-ink); }
+  .opt .tag { justify-self: start; }
+  .opt .what { color: var(--soft); font-size: 14px; }
+  .edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .edit-bar .gap { flex: 1; }
 
-  /* What each role opens */
-  .role-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--line-soft); }
-  .role-line:first-child { border-top: 0; }
-  .role-line .to { width: 14px; height: 14px; color: var(--soft); flex: none; }
-
-  .empty { display: flex; align-items: center; gap: 10px; padding: 16px; color: var(--soft); font-size: 14px; }
-  .empty svg { width: 18px; height: 18px; flex: none; }
+  .empty { margin: 0; padding: 18px var(--x); color: var(--soft); font-size: 14px; border-top: 1px solid var(--line-soft); }
   .empty[hidden] { display: none; }
 
   .problem {
     display: flex; align-items: center; gap: 10px;
-    margin: 0 0 18px; padding: 12px 14px; border-radius: 12px;
-    font-size: 14px; font-weight: 600; color: var(--danger); background: var(--danger-tint);
+    margin: 0 0 20px; padding: 10px var(--x); border-radius: var(--r);
+    font-size: 14px; font-weight: 500; color: var(--danger);
+    border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line)); background: var(--card);
   }
   .problem[hidden] { display: none; }
   .problem svg { width: 18px; height: 18px; flex: none; }
+
+  /* Phones: no header band; each row is the name with its role and time under it, the button on the right. */
+  @media (max-width: 599px) {
+    .thead { display: none; }
+    .cols, .waiting .cols { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+    .cells .name { grid-column: 1; grid-row: 1; }
+    .meta { display: flex; align-items: center; gap: 10px; grid-column: 1; grid-row: 2; }
+    .cells .end, .cells .acts { grid-column: 2; grid-row: 1 / span 2; }
+    .waiting .cells .acts { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; margin-top: 6px; }
+    .waiting .acts .btn.primary { flex: 1; }
+    .opt { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; padding: 10px 12px; }
+    .opt .tag { justify-self: start; }
+    .opt .what { grid-column: 2; }
+    .edit-bar .gap { flex-basis: 100%; height: 0; }
+    .edit-bar .btn { flex: 1; }
+  }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -227,10 +215,8 @@
 <div class="page">
 <div class="wrap">
   <header class="top">
-    <div class="brand">
-      <img src="/favicon.svg" alt="" width="34" height="34">
-      <h1>Admin</h1>
-    </div>
+    <img src="/favicon.svg" alt="" width="28" height="28">
+    <h1>Admin</h1>
     <a class="btn" th:href="${signOutUrl}" href="/logout" title="Sign out of every osmosis app on this device">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
       <span>Sign out</span>
@@ -242,48 +228,29 @@
     <span></span>
   </p>
 
-  <div class="stats">
-    <div class="stat" title="Every account, the owner included">
-      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 19c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"></path><path d="M18.5 14.2c1.6.8 2.6 2.4 3 4.8"></path></svg></span>
-      <div><b id="stat-all">–</b><span>Accounts</span></div>
-    </div>
-    <div class="stat" id="stat-wait-box" title="Signed up, no role yet: they can't open anything">
-      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg></span>
-      <div><b id="stat-wait">–</b><span>Waiting</span></div>
-    </div>
-    <div class="stat" title="Accounts holding a role other than the owner's">
-      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 2.7V11c0 4.6-3.2 8-8 10-4.8-2-8-5.4-8-10V5.7Z"></path><path d="M8.5 12l2.5 2.5 4.5-4.5"></path></svg></span>
-      <div><b id="stat-roles">–</b><span>Approved</span></div>
-    </div>
-  </div>
-
   <section class="waiting" id="waiting" hidden>
-    <h2>Waiting for approval <span class="n" id="wait-n">0</span></h2>
-    <div class="card"><ul class="rows" id="waiting-rows"></ul></div>
+    <h2>Waiting for approval</h2>
+    <div class="table">
+      <div class="cols thead" aria-hidden="true"><span>Account</span><span>Signed up</span><span></span></div>
+      <ul class="rows" id="waiting-rows"></ul>
+    </div>
   </section>
 
   <section>
     <h2>Accounts</h2>
-    <div class="card">
+    <div class="table">
+      <div class="cols thead" aria-hidden="true"><span>Account</span><span>Role</span><span>Last sign-in</span><span></span></div>
       <ul class="rows" id="users">
         <li class="row">
-          <span class="avatar owner" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 2.7V11c0 4.6-3.2 8-8 10-4.8-2-8-5.4-8-10V5.7Z"></path></svg></span>
-          <div class="who">
-            <div class="name" th:text="${owner}">osmosis</div>
-            <div class="meta"><span class="chip role" title="The owner: everything, always">OSMOSIS</span></div>
+          <div class="cols cells">
+            <span class="name" th:text="${owner}">osmosis</span>
+            <span class="meta"><span><span class="tag" title="The owner: everything, always">OSMOSIS</span></span><span></span></span>
+            <span class="end lock" title="The owner's role can't be changed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span>
           </div>
         </li>
       </ul>
-      <p class="empty" id="empty" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="8" r="3.5"></circle><path d="M3.5 19c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"></path></svg>
-        <span>No one else has an account yet</span>
-      </p>
+      <p class="empty" id="empty" hidden>No one else has an account yet</p>
     </div>
-  </section>
-
-  <section id="roles-box" hidden>
-    <h2>Roles</h2>
-    <div class="card" id="legend"></div>
   </section>
 </div>
 </div>
@@ -324,38 +291,34 @@
   var DOOR = ['M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3', 'M14 16l4-4-4-4', 'M18 12H8'];
   var TRASH = ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12', 'M9 7V4h6v3'];
   var CHECK = ['M5 12.5l4.5 4.5L19 7.5'];
-  var CROSS = ['M6 6l12 12', 'M18 6L6 18'];
-  var ARROW = ['M5 12h14', 'M13 6l6 6-6 6'];
-  var PLUS = ['M12 5v14', 'M5 12h14'];
+  var PEN = ['M4 20h4L19 9l-4-4L4 16v4Z', 'M13.5 6.5l4 4'];
 
   function ago(sec) {
     if (!sec) return 'Never';
     var d = Math.max(0, Math.floor(Date.now() / 1000) - sec);
-    if (d < 60) return 'Now';
-    if (d < 3600) return Math.floor(d / 60) + 'm';
-    if (d < 86400) return Math.floor(d / 3600) + 'h';
-    if (d < 86400 * 14) return Math.floor(d / 86400) + 'd';
-    if (d < 86400 * 365) return Math.floor(d / (86400 * 7)) + 'w';
-    return Math.floor(d / (86400 * 365)) + 'y';
+    if (d < 60) return 'Just now';
+    if (d < 3600) return Math.floor(d / 60) + 'm ago';
+    if (d < 86400) return Math.floor(d / 3600) + 'h ago';
+    if (d < 86400 * 14) return Math.floor(d / 86400) + 'd ago';
+    if (d < 86400 * 365) return Math.floor(d / (86400 * 7)) + 'w ago';
+    return Math.floor(d / (86400 * 365)) + 'y ago';
   }
   function when(sec) {
     return new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
+  function timeCell(sec, title) {
+    var t = el('span', 'when');
+    t.appendChild(icon(CLOCK));
+    t.appendChild(document.createTextNode(ago(sec)));
+    t.title = title;
+    return t;
+  }
+  function tag(role) {
+    return role ? el('span', 'tag', role.toUpperCase()) : el('span', 'tag none', 'NO ROLE');
+  }
   function say(text) {
     problem.querySelector('span').textContent = text || '';
     problem.hidden = !text;
-  }
-  function chip(cls, ico, text, title) {
-    var c = el('span', 'chip' + (cls ? ' ' + cls : ''));
-    if (ico) c.appendChild(icon(ico));
-    c.appendChild(document.createTextNode(text));
-    if (title) c.title = title;
-    return c;
-  }
-  function avatar(name) {
-    var a = el('span', 'avatar', (name.charAt(0) || '?').toUpperCase());
-    a.setAttribute('aria-hidden', 'true');
-    return a;
   }
 
   function call(method, path, body) {
@@ -376,136 +339,153 @@
   }
 
   var roles = [];
+  var openUser = null;   // whose edit panel is open; it stays open across refreshes
 
   // A button that asks twice: the first press turns it red and names what it does, a second within
   // a few seconds does it.
-  function twoStep(btn, label, restore, act) {
-    var timer = null;
+  function twoStep(btn, ask, act) {
+    var timer = null, face = Array.prototype.slice.call(btn.childNodes);
     btn.addEventListener('click', function () {
       if (!btn.classList.contains('sure')) {
-        btn.classList.add('sure'); btn.replaceChildren(el('span', null, label));
-        timer = setTimeout(function () { btn.classList.remove('sure'); restore(); }, 3500);
+        btn.classList.add('sure'); btn.replaceChildren(el('span', null, ask));
+        timer = setTimeout(function () { btn.classList.remove('sure'); btn.replaceChildren.apply(btn, face); }, 3500);
         return;
       }
       clearTimeout(timer);
       act();
     });
   }
-  function removeButton(u, label) {
-    var rm = el('button', 'btn square danger'); rm.type = 'button';
-    rm.title = label === 'Decline' ? 'Decline and delete this sign-up' : 'Remove account';
-    rm.setAttribute('aria-label', (label === 'Decline' ? 'Decline ' : 'Remove ') + u.username);
-    var face = label === 'Decline' ? CROSS : TRASH;
-    rm.appendChild(icon(face));
-    twoStep(rm, label, function () { rm.replaceChildren(icon(face)); }, function () {
-      rm.disabled = true;
+  function deleteButton(u, label, ask) {
+    var b = el('button', 'btn danger'); b.type = 'button';
+    b.appendChild(icon(TRASH)); b.appendChild(el('span', null, label));
+    twoStep(b, ask, function () {
+      b.disabled = true;
       call('DELETE', '/api/users/' + encodeURIComponent(u.username)).then(function (res) {
-        if (res.status === 200 || res.status === 404) { say(''); load(); } else { rm.disabled = false; failed(res); }
-      }).catch(function () { rm.disabled = false; say('That didn’t save. Try again.'); });
+        if (res.status === 200 || res.status === 404) { say(''); if (openUser === u.username) openUser = null; load(); }
+        else { b.disabled = false; failed(res); }
+      }).catch(function () { b.disabled = false; say('That didn’t save. Try again.'); });
     });
-    return rm;
+    return b;
   }
 
   // Someone who signed up and can't open anything yet: approve with a role in one press, or decline.
   function waitingRow(u) {
     var li = el('li', 'row');
-    li.appendChild(avatar(u.username));
-    var who = el('div', 'who');
-    who.appendChild(el('div', 'name', u.username));
-    var meta = el('div', 'meta');
-    meta.appendChild(chip('wait', CLOCK, ago(u.createdAt), 'Signed up ' + when(u.createdAt)));
-    who.appendChild(meta);
-    li.appendChild(who);
-
-    var actions = el('div', 'actions');
+    var c = el('div', 'cols cells');
+    c.appendChild(el('span', 'name', u.username));
+    var meta = el('span', 'meta');
+    meta.appendChild(timeCell(u.createdAt, 'Signed up ' + when(u.createdAt)));
+    c.appendChild(meta);
+    var acts = el('div', 'acts');
     roles.filter(function (r) { return r.assignable; }).forEach(function (r) {
-      var ok = el('button', 'btn primary grow'); ok.type = 'button';
+      var ok = el('button', 'btn primary'); ok.type = 'button';
       ok.appendChild(icon(CHECK)); ok.appendChild(el('span', null, 'Approve as ' + r.name.toUpperCase()));
-      ok.title = 'Approve as ' + r.name.toUpperCase() + ': ' + (r.reaches || []).join(', ');
-      ok.setAttribute('aria-label', 'Approve ' + u.username + ' as ' + r.name.toUpperCase());
+      ok.title = (r.reaches || []).join(', ');
       ok.addEventListener('click', function () {
         ok.disabled = true;
         setRole(u.username, r.name).then(function (res) {
           if (res.status === 200) { say(''); load(); } else { ok.disabled = false; failed(res); }
         }).catch(function () { ok.disabled = false; say('That didn’t save. Try again.'); });
       });
-      actions.appendChild(ok);
+      acts.appendChild(ok);
     });
-    actions.appendChild(removeButton(u, 'Decline'));
-    li.appendChild(actions);
+    acts.appendChild(deleteButton(u, 'Decline', 'Decline?'));
+    c.appendChild(acts);
+    li.appendChild(c);
     return li;
   }
 
-  function memberRow(u) {
-    var li = el('li', 'row');
-    li.appendChild(avatar(u.username));
-    var who = el('div', 'who');
-    var name = el('div', 'name', u.username);
-    name.title = 'Signed up ' + when(u.createdAt);
-    who.appendChild(name);
-    var meta = el('div', 'meta');
-    meta.appendChild(chip('role', null, u.role.toUpperCase(), 'Role'));
-    meta.appendChild(chip(null, CLOCK, ago(u.lastSignIn), u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in'));
-    who.appendChild(meta);
-    li.appendChild(who);
-
-    var actions = el('div', 'actions');
-    var sel = el('select');
-    sel.setAttribute('aria-label', 'Role for ' + u.username);
-    sel.title = 'Change role';
-    var none = el('option', null, 'No role'); none.value = ''; sel.appendChild(none);
-    roles.forEach(function (r) {
-      var o = el('option', null, r.name.toUpperCase()); o.value = r.name;
-      if (!r.assignable) o.disabled = true;
-      sel.appendChild(o);
+  function editPanel(u) {
+    var box = el('div', 'edit');
+    var fs = el('fieldset');
+    fs.appendChild(el('legend', null, 'Role'));
+    var choices = roles.filter(function (r) { return r.assignable; })
+      .map(function (r) { return { value: r.name, what: (r.reaches || []).join(', ') }; });
+    choices.push({ value: '', what: 'Nothing: back to waiting for approval' });
+    var save = el('button', 'btn primary'); save.type = 'button'; save.disabled = true;
+    save.appendChild(el('span', null, 'Save'));
+    var picked = u.role || '';
+    choices.forEach(function (ch) {
+      var lab = el('label', 'opt');
+      var input = el('input'); input.type = 'radio'; input.name = 'role-' + u.username; input.value = ch.value;
+      input.checked = ch.value === picked;
+      input.addEventListener('change', function () { picked = input.value; save.disabled = picked === (u.role || ''); });
+      lab.appendChild(input); lab.appendChild(tag(ch.value)); lab.appendChild(el('span', 'what', ch.what));
+      fs.appendChild(lab);
     });
-    sel.value = u.role || '';
-    sel.addEventListener('change', function () {
-      var was = u.role || '';
-      sel.disabled = true;
-      setRole(u.username, sel.value || null).then(function (res) {
-        sel.disabled = false;
-        if (res.status === 200) { say(''); load(); } else { sel.value = was; failed(res); }
-      }).catch(function () { sel.disabled = false; sel.value = was; say('That didn’t save. Try again.'); });
-    });
-    actions.appendChild(sel);
+    box.appendChild(fs);
 
-    var out = el('button', 'btn square'); out.type = 'button';
-    out.title = 'Sign out everywhere'; out.setAttribute('aria-label', 'Sign ' + u.username + ' out everywhere');
-    out.appendChild(icon(DOOR));
+    var bar = el('div', 'edit-bar');
+    save.addEventListener('click', function () {
+      save.disabled = true;
+      setRole(u.username, picked || null).then(function (res) {
+        if (res.status === 200) { say(''); openUser = null; load(); } else { save.disabled = false; failed(res); }
+      }).catch(function () { save.disabled = false; say('That didn’t save. Try again.'); });
+    });
+    var cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
+    cancel.addEventListener('click', function () { openUser = null; draw(); });
+    bar.appendChild(save); bar.appendChild(cancel);
+    bar.appendChild(el('span', 'gap'));
+
+    var out = el('button', 'btn'); out.type = 'button';
+    out.appendChild(icon(DOOR)); out.appendChild(el('span', null, 'Sign out everywhere'));
     out.addEventListener('click', function () {
       out.disabled = true;
       call('POST', '/api/users/' + encodeURIComponent(u.username) + '/sign-out').then(function (res) {
         out.disabled = false;
         if (res.status !== 200) { failed(res); return; }
         say('');
-        out.replaceChildren(icon(CHECK)); out.classList.add('done');
-        setTimeout(function () { out.replaceChildren(icon(DOOR)); out.classList.remove('done'); }, 1600);
+        out.classList.add('done'); out.replaceChildren(icon(CHECK), el('span', null, 'Signed out'));
+        setTimeout(function () { out.classList.remove('done'); out.replaceChildren(icon(DOOR), el('span', null, 'Sign out everywhere')); }, 1800);
       }).catch(function () { out.disabled = false; say('That didn’t save. Try again.'); });
     });
-    actions.appendChild(out);
-    actions.appendChild(removeButton(u, 'Remove'));
-    li.appendChild(actions);
+    bar.appendChild(out);
+    bar.appendChild(deleteButton(u, 'Remove account', 'Remove ' + u.username + '?'));
+    box.appendChild(bar);
+    return box;
+  }
+
+  function memberRow(u) {
+    var li = el('li', 'row');
+    var c = el('div', 'cols cells');
+    var name = el('span', 'name', u.username);
+    name.title = 'Signed up ' + when(u.createdAt);
+    c.appendChild(name);
+    var meta = el('span', 'meta');
+    var roleCell = el('span'); roleCell.appendChild(tag(u.role)); meta.appendChild(roleCell);
+    meta.appendChild(timeCell(u.lastSignIn, u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in'));
+    c.appendChild(meta);
+    var edit = el('button', 'btn end'); edit.type = 'button';
+    edit.appendChild(icon(PEN)); edit.appendChild(el('span', null, 'Edit'));
+    edit.setAttribute('aria-label', 'Edit ' + u.username);
+    var isOpen = openUser === u.username;
+    edit.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) edit.classList.add('open');
+    edit.addEventListener('click', function () { openUser = isOpen ? null : u.username; draw(); });
+    c.appendChild(edit);
+    li.appendChild(c);
+    if (isOpen) li.appendChild(editPanel(u));
     return li;
   }
 
-  function legend() {
-    var box = document.getElementById('legend');
-    box.replaceChildren();
-    roles.forEach(function (r) {
-      var line = el('div', 'role-line');
-      line.appendChild(chip('role', null, r.name.toUpperCase()));
-      var a = icon(ARROW); a.setAttribute('class', 'to'); line.appendChild(a);
-      (r.reaches || []).forEach(function (what) { line.appendChild(chip(null, null, what)); });
-      box.appendChild(line);
-    });
-    document.getElementById('roles-box').hidden = roles.length === 0;
+  var data = null;
+  function draw() {
+    if (!data) return;
+    var waiting = data.users.filter(function (u) { return !u.role; });
+    var members = data.users.filter(function (u) { return u.role; });
+    if (openUser && !members.some(function (u) { return u.username === openUser; })) openUser = null;
+
+    waitList.replaceChildren.apply(waitList, waiting.map(waitingRow));
+    document.getElementById('waiting').hidden = waiting.length === 0;
+
+    while (ownerRow.nextSibling) list.removeChild(ownerRow.nextSibling);
+    members.forEach(function (u) { list.appendChild(memberRow(u)); });
+    document.getElementById('empty').hidden = data.users.length > 0;
   }
 
+  // Never redraw under a finger: not while an edit panel is open or a delete is asking to be sure.
   function busy() {
-    var a = document.activeElement;
-    var page = document.querySelector('.wrap');
-    return a && page.contains(a) && (a.tagName === 'SELECT' || a.classList.contains('sure'));
+    return openUser !== null || !!document.querySelector('.wrap .sure');
   }
 
   function load() {
@@ -515,26 +495,12 @@
         if (r.status !== 200) { say('Accounts are down for a moment. Try again shortly.'); return null; }
         return r.json();
       })
-      .then(function (data) {
-        if (!data) return;
-        roles = data.roles || [];
-        legend();
-        if (busy()) return; // never redraw the lists under a finger
-        var waiting = data.users.filter(function (u) { return !u.role; });
-        var members = data.users.filter(function (u) { return u.role; });
-
-        waitList.replaceChildren.apply(waitList, waiting.map(waitingRow));
-        document.getElementById('waiting').hidden = waiting.length === 0;
-        document.getElementById('wait-n').textContent = waiting.length;
-
-        while (ownerRow.nextSibling) list.removeChild(ownerRow.nextSibling);
-        members.forEach(function (u) { list.appendChild(memberRow(u)); });
-        document.getElementById('empty').hidden = data.users.length > 0;
-
-        document.getElementById('stat-all').textContent = data.users.length + 1;
-        document.getElementById('stat-wait').textContent = waiting.length;
-        document.getElementById('stat-wait-box').classList.toggle('alert', waiting.length > 0);
-        document.getElementById('stat-roles').textContent = members.length;
+      .then(function (d) {
+        if (!d) return;
+        roles = d.roles || [];
+        data = d;
+        if (busy()) return;
+        draw();
       })
       .catch(function () { say('Can’t reach the server. Retrying.'); });
   }
@@ -549,7 +515,7 @@
 <script src="https://example.test/osmosis-badge.js"></script>
 <script src="https://example.test/osmosis-fit.js" defer></script>
 <script>
-  // iOS Safari only applies :active (the pressed look) once some touch listener exists.
+  // iOS only applies :active (the pressed look) once some touch listener exists.
   document.addEventListener('touchstart', function () {}, { passive: true });
 </script>
 </body>
