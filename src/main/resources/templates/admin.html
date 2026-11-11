@@ -191,7 +191,7 @@
   /* The table. Header and rows share one column template, so every value sits under its heading. */
   .table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
   .waiting .table { border-color: color-mix(in srgb, var(--wait) 45%, var(--line)); }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 112px 128px 92px; align-items: center; column-gap: 16px; padding: 0 var(--x); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 112px 128px 40px; align-items: center; column-gap: 16px; padding: 0 var(--x); }
   .waiting .cols { grid-template-columns: minmax(0, 1fr) 128px 300px; }
   .thead {
     height: 36px; background: var(--head); border-bottom: 1px solid var(--line);
@@ -208,8 +208,9 @@
   .when svg { width: 14px; height: 14px; flex: none; }
   .acts { display: flex; gap: 8px; justify-self: end; }
   .lock { display: inline-flex; justify-content: center; color: var(--soft); }
-  /* Edit buttons share one width and the owner's lock sits centred in that same width, so all line up. */
-  .lock, .cells > .btn.end { width: 88px; }
+  /* The edit button is a square pencil; the owner's lock sits centred in that same width, so all line up. */
+  .lock, .cells > .btn.end { width: 36px; padding: 0; }
+  @media (pointer: coarse) { .lock, .cells > .btn.end { width: 40px; } }
   .lock svg { width: 16px; height: 16px; }
 
   /* A role: small caps in a square outline, the same everywhere it appears. */
@@ -539,7 +540,7 @@
     meta.appendChild(timeCell(u.lastSignIn, u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in'));
     c.appendChild(meta);
     var edit = el('button', 'btn end'); edit.type = 'button';
-    edit.appendChild(icon(PEN)); edit.appendChild(el('span', null, 'Edit'));
+    edit.appendChild(icon(PEN)); edit.title = 'Edit';
     edit.setAttribute('aria-label', 'Edit ' + u.username);
     var isOpen = openUser === u.username;
     edit.setAttribute('aria-expanded', String(isOpen));
