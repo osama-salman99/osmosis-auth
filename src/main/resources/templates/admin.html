@@ -124,11 +124,11 @@
   .tabs { display: flex; gap: 4px; margin: 0 0 24px; border-bottom: 1px solid var(--line); }
   .tab {
     display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 var(--x); margin-bottom: -1px;
-    font-size: 15px; font-weight: 600; color: var(--soft); background: none; border: 0; border-bottom: 2px solid transparent;
+    font-size: 15px; font-weight: 500; color: var(--soft); background: none; border: 0; border-bottom: 3px solid transparent;
     cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 120ms ease, border-color 120ms ease;
   }
   .tab:first-child { padding-left: 0; }
-  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand-ink); }
+  .tab[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--brand-ink); }
   .tab:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
   .tab .count {
     display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px;
@@ -139,21 +139,40 @@
   .tab:active { color: var(--text); transition-duration: 40ms; }
   [role="tabpanel"][hidden] { display: none; }
 
-  /* Privileges: one row per privilege, grouped by service under a band with its name. */
-  .privs .cols { grid-template-columns: minmax(0, 1fr) 190px 176px; }
-  .group { min-height: 34px; display: flex; align-items: center; background: var(--head); border-top: 1px solid var(--line);
-    font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--brand-ink); }
+  /* Privileges: a grid like GitHub's and Slack's roles tables. One row per privilege, one column per role
+     with a tick, so every mark sits in a fixed place; a risk mark leads the row (never trails text of varying
+     length). The header with the role names stays on screen while the list scrolls. */
+  .privs .table { overflow: clip; }
+  .privs .cols { grid-template-columns: 20px minmax(0, 1fr) repeat(var(--roles, 2), 76px); column-gap: 12px; }
+  .privs .thead { position: sticky; top: 0; z-index: 1; height: 44px; border-radius: var(--r) var(--r) 0 0; }
+  .privs .rh, .privs .mark { justify-self: center; }
+  .privs .rh { color: var(--brand-ink); }
+  .group { min-height: 34px; display: flex; align-items: center; padding: 0 var(--x); background: var(--head);
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-soft);
+    font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-ink); }
   .rows > .group:first-child { border-top: 0; }
-  .privs .cells { min-height: 48px; }
-  .does { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 500; }
-  .code { font: 500 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--soft); overflow-wrap: anywhere; }
-  .held { display: flex; flex-wrap: wrap; gap: 6px; }
-  .flag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 4px;
-    font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-  .flag svg { width: 13px; height: 13px; flex: none; }
-  .flag.wide { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, transparent);
-    border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line)); }
-  .flag.own { color: var(--soft); border: 1px solid var(--line); }
+  .group + .row { border-top: 0; }
+  .privs .cells { min-height: 64px; }
+  .what2 { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .does { font-size: 15px; font-weight: 500; line-height: 20px; }
+  .code { font: 500 13px/18px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--soft); overflow-wrap: anywhere; }
+  .risk { display: flex; align-self: start; padding-top: 1px; }
+  .risk svg { width: 18px; height: 18px; }
+  .risk.wide { color: var(--danger); }
+  .risk.own { color: var(--soft); }
+  .mark { display: inline-flex; }
+  .mark svg { width: 20px; height: 20px; }
+  .mark.yes { color: var(--brand-ink); }
+  .mark.no { color: color-mix(in srgb, var(--soft) 45%, transparent); }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 12px var(--x); border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--soft); }
+  .key span { display: inline-flex; align-items: center; gap: 6px; }
+  .key svg { width: 16px; height: 16px; flex: none; }
+  .key .wide svg { color: var(--danger); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (display-mode: standalone) and (orientation: portrait) {
+    .privs .thead { top: calc(env(safe-area-inset-top) + 1.75rem); }
+  }
 
   /* Sections */
   section { margin-top: 28px; }
@@ -171,7 +190,7 @@
   .waiting .cols { grid-template-columns: minmax(0, 1fr) 128px 300px; }
   .thead {
     height: 36px; background: var(--head); border-bottom: 1px solid var(--line);
-    font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--soft);
+    font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
   }
   .thead .end, .cells .end { justify-self: end; }
   .rows { list-style: none; margin: 0; padding: 0; }
@@ -183,7 +202,9 @@
   .when { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: 14px; white-space: nowrap; }
   .when svg { width: 14px; height: 14px; flex: none; }
   .acts { display: flex; gap: 8px; justify-self: end; }
-  .lock { display: inline-flex; width: 36px; justify-content: center; color: var(--soft); }
+  .lock { display: inline-flex; justify-content: center; color: var(--soft); }
+  /* Edit buttons share one width and the owner's lock sits centred in that same width, so all line up. */
+  .lock, .cells > .btn.end { width: 88px; }
   .lock svg { width: 16px; height: 16px; }
 
   /* A role: small caps in a square outline, the same everywhere it appears. */
@@ -198,7 +219,7 @@
   .edit { padding: 4px var(--x) var(--x); border-top: 1px dashed var(--line); background: color-mix(in srgb, var(--head) 40%, var(--card)); }
   .edit[hidden] { display: none; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-  legend { padding: 12px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+  legend { padding: 12px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
   .opt {
     display: grid; grid-template-columns: 20px 112px minmax(0, 1fr); align-items: center; column-gap: 12px;
     min-height: 44px; padding: 0 12px; margin-top: -1px;
@@ -237,10 +258,9 @@
     .opt { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; padding: 10px 12px; }
     .opt .tag { justify-self: start; }
     .opt .what { grid-column: 2; }
-    .privs .cols { grid-template-columns: minmax(0, 1fr) auto; }
-    .privs .cells .does { grid-column: 1 / -1; grid-row: 1; }
-    .privs .cells .code { grid-column: 1; grid-row: 2; }
-    .privs .cells .held { grid-column: 2; grid-row: 2; justify-content: flex-end; }
+    .privs .thead { display: grid; }
+    .privs .cols { grid-template-columns: 18px minmax(0, 1fr) repeat(var(--roles, 2), 58px); column-gap: 8px; padding-right: 8px; }
+    .privs .cells .what2, .privs .cells .risk, .privs .cells .mark { grid-row: auto; }
     .tab { flex: 1; justify-content: center; padding: 0 8px; }
     .tab:first-child { padding-left: 8px; }
     .edit-bar .gap { flex-basis: 100%; height: 0; }
@@ -302,8 +322,9 @@
   <div role="tabpanel" id="p-privileges" aria-labelledby="tab-privileges" hidden>
   <section class="privs">
     <div class="table">
-      <div class="cols thead" aria-hidden="true"><span>Allows</span><span>Privilege</span><span>Held by</span></div>
+      <div class="cols thead" id="privs-head" aria-hidden="true"><span></span><span>Allows</span></div>
       <ul class="rows" id="privs"></ul>
+      <p class="key" id="privs-key"></p>
     </div>
   </section>
   </div>
@@ -544,36 +565,50 @@
     drawPrivileges(data.privileges || []);
   }
 
-  // Every privilege, under its service, with the roles that hold it.
+  // Every privilege, under its service: a tick under each role that holds it.
   var privList = document.getElementById('privs');
-  function flag(cls, paths, text, title) {
-    var f = el('span', 'flag ' + cls);
-    f.appendChild(icon(paths)); f.appendChild(document.createTextNode(text)); f.title = title;
-    return f;
-  }
+  var privHead = document.getElementById('privs-head');
+  var privKey = document.getElementById('privs-key');
+  var YES = ['M5 12.5l4.5 4.5L19 7.5'], NO = ['M8 12h8'];
   function drawPrivileges(privs) {
-    var items = [], app = null;
+    var names = roles.map(function (r) { return r.name; });
+    privList.parentNode.style.setProperty('--roles', String(names.length || 1));
+    while (privHead.children.length > 2) privHead.removeChild(privHead.lastChild);
+    names.forEach(function (r) { privHead.appendChild(el('span', 'rh', r.toUpperCase())); });
+    var items = [], app = null, wide = false, own = false;
     privs.forEach(function (p) {
       if (p.app !== app) {
         app = p.app;
-        var g = el('li', 'group cols', app);
-        g.setAttribute('role', 'presentation');
-        items.push(g);
+        items.push(el('li', 'group', app));
       }
       var li = el('li', 'row');
       var c = el('div', 'cols cells');
-      var does = el('span', 'does', p.does);
-      if (p.wholeServer) does.appendChild(flag('wide', WARN, 'Whole server', 'Reaches the whole server: owner only'));
-      if (p.ownerOnly) does.appendChild(flag('own', LOCK, 'Owner', 'Only the owner can hold this'));
-      c.appendChild(does);
-      c.appendChild(el('span', 'code', p.name));
-      var held = el('span', 'held');
-      (p.roles || []).forEach(function (r) { held.appendChild(tag(r)); });
-      c.appendChild(held);
+      var risk = el('span', 'risk');
+      if (p.wholeServer) { risk.className = 'risk wide'; risk.appendChild(icon(WARN)); risk.title = 'Reaches the whole server'; wide = true; }
+      else if (p.ownerOnly) { risk.className = 'risk own'; risk.appendChild(icon(LOCK)); risk.title = 'Only the owner can hold this'; own = true; }
+      if (risk.title) risk.appendChild(el('span', 'sr', risk.title));
+      c.appendChild(risk);
+      var what = el('span', 'what2');
+      what.appendChild(el('span', 'does', p.does));
+      what.appendChild(el('span', 'code', p.name));
+      c.appendChild(what);
+      names.forEach(function (r) {
+        var has = (p.roles || []).indexOf(r) >= 0;
+        var m = el('span', 'mark ' + (has ? 'yes' : 'no'));
+        m.appendChild(icon(has ? YES : NO));
+        m.appendChild(el('span', 'sr', r.toUpperCase() + (has ? ': yes' : ': no')));
+        m.title = r.toUpperCase() + (has ? ' holds this' : ' does not hold this');
+        c.appendChild(m);
+      });
       li.appendChild(c);
       items.push(li);
     });
     privList.replaceChildren.apply(privList, items);
+    var key = [];
+    if (wide) { var k = el('span', 'wide'); k.appendChild(icon(WARN)); k.appendChild(document.createTextNode('Reaches the whole server')); key.push(k); }
+    if (own) { var o = el('span'); o.appendChild(icon(LOCK)); o.appendChild(document.createTextNode('Owner only')); key.push(o); }
+    privKey.replaceChildren.apply(privKey, key);
+    privKey.hidden = key.length === 0;
   }
 
   // Tabs: the open one is kept in the address (#privileges), so a reload or a shared link opens it again.
