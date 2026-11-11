@@ -128,10 +128,24 @@ public class AdminController {
             m.put("assignable", !Roles.OWNER.equals(r.getKey()));
             roles.add(m);
         }
+        // Every privilege there is, with the roles that hold it: the owner's covers them all.
+        List<Map<String, Object>> privileges = new ArrayList<>();
+        for (Privileges.Privilege p : Privileges.ALL) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", p.name());
+            m.put("app", p.app());
+            m.put("does", p.does());
+            m.put("wholeServer", p.wholeServer());
+            m.put("ownerOnly", p.ownerOnly());
+            m.put("roles", Roles.all().entrySet().stream()
+                    .filter(r -> Roles.has(r.getValue(), p.name())).map(Map.Entry::getKey).toList());
+            privileges.add(m);
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("owner", Map.of("username", owner, "role", Roles.OWNER));
         body.put("users", users);
         body.put("roles", roles);
+        body.put("privileges", privileges);
         return json(200, body);
     }
 

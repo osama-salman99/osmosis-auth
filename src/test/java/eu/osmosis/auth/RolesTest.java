@@ -23,6 +23,21 @@ class RolesTest {
     }
 
     @Test
+    void everyRoleHandsOutOnlyListedPrivileges() {
+        for (var r : Roles.all().entrySet()) {
+            for (String p : r.getValue()) {
+                assertTrue(p.equals(Roles.ALL) || Privileges.known(p), r.getKey() + " holds " + p + ", which is not listed");
+            }
+        }
+        assertEquals(Privileges.ALL.size(), Privileges.ALL.stream().map(Privileges.Privilege::name).distinct().count(),
+                "each privilege listed once");
+        for (Privileges.Privilege p : Privileges.ALL) {
+            assertTrue(p.name().matches("[a-z-]+:[a-z]+"), p.name());
+            assertFalse(p.wholeServer() && p.ownerOnly(), p.name());
+        }
+    }
+
+    @Test
     void whatCoversWhat() {
         List<String> guest = Roles.privileges("guest");
         assertTrue(Roles.has(List.of("*"), "coder:*"));
