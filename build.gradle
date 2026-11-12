@@ -27,7 +27,7 @@ dependencies {
     // starter (we own the login flow). Argon2 needs BouncyCastle; pinned to its newest release,
     // checked against OSV (no known advisories for 1.86 on 2026-11-10).
     implementation 'org.springframework.security:spring-security-crypto'
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.86'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
     // The accounts other than the owner live in the VPS's PostgreSQL. Plain JDBC, no JPA: one table.
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     runtimeOnly 'org.postgresql:postgresql'
