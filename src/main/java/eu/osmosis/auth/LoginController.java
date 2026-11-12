@@ -143,6 +143,16 @@ public class LoginController {
                         Model model) {
         String dest = site.checkedNext(next);
         model.addAttribute("next", dest);
+        // Only the login page may send this form. A sign-in forged from another site could put the
+        // visitor's browser into someone else's account, or guess passwords from the visitor's
+        // address, so it is refused before anything is checked or counted. A request with neither
+        // header is no browser and goes on as before.
+        if (fromAnotherSite(request)) {
+            log.warn("Sign-in from another site refused: clientIp={}", logSafe(clientIp.of(request)));
+            response.setStatus(403);
+            model.addAttribute("error", true);
+            return "login";
+        }
         // Throttle on the real visitor, not the proxy hop: here remoteAddr is a Cloudflare edge IP
         // that rotates per request, so keying on it would never accumulate, and could throttle
         // unrelated users sharing an edge node.
@@ -302,6 +312,24 @@ public class LoginController {
      * X-Forwarded-Host (which the forwarded-header handling turns into this request's host) plus
      * X-Forwarded-Uri.
      */
+    // A browser marks a form sent from this page as Sec-Fetch-Site: same-origin and gives this
+    // page's Origin; one sent from anywhere else says so, or carries another Origin (or "null").
+    private boolean fromAnotherSite(HttpServletRequest request) {
+        String fetchSite = request.getHeader("Sec-Fetch-Site");
+        if (fetchSite != null && !fetchSite.equals("same-origin")) return true;
+        String origin = request.getHeader("Origin");
+        if (origin == null) return false;
+        URI login = URI.create(site.loginUrl());
+        return !origin.equals(login.getScheme() + "://" + login.getRawAuthority()) && !origin.equals(ownOrigin(request));
+    }
+
+    private static String ownOrigin(HttpServletRequest r) {
+        String scheme = r.getScheme();
+        int port = r.getServerPort();
+        boolean dflt = port < 0 || ("https".equals(scheme) && port == 443) || ("http".equals(scheme) && port == 80);
+        return scheme + "://" + r.getServerName() + (dflt ? "" : ":" + port);
+    }
+
     @GetMapping("/verify")
     public Object verify(@CookieValue(name = SsoCookie.NAME, required = false) String cookie,
                          HttpServletRequest request) {
