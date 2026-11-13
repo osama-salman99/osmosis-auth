@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,7 +32,6 @@ import org.springframework.test.web.servlet.ResultActions;
         "osmosis.auth.failed-login-delay=0ms",
         "osmosis.auth.client-ip-header=CF-Connecting-IP"})
 @AutoConfigureMockMvc
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class UserSignInTest {
 
     static final String PW = "lights please";
@@ -52,6 +50,7 @@ class UserSignInTest {
 
     @BeforeEach
     void accounts() {
+        Accounts.removeAll(store);
         Accounts.add(store, passwords, "waiter", PW, null);
         Accounts.addBcrypt(store, "guestie", PW, "guest");
     }

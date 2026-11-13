@@ -55,6 +55,7 @@ final class TestLogin {
         register(r);
         r.add("spring.datasource.url", () -> "jdbc:postgresql://127.0.0.1:1/osmosis_auth?connectTimeout=1");
         r.add("spring.datasource.username", () -> "osmosis_auth");
-        r.add("spring.datasource.hikari.connection-timeout", () -> "1000");
+        // Hikari's minimum: every request in these tests waits this long for the database.
+        r.add("spring.datasource.hikari.connection-timeout", () -> "250");
     }
 }

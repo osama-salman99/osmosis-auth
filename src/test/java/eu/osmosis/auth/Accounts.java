@@ -26,6 +26,16 @@ final class Accounts {
                 SsoCookie.mintUser(TestLogin.SSO_KEY, name, now() + SsoCookie.MAX_AGE_SECONDS));
     }
 
+    /**
+     * Removes every account, so tests that share one Spring context (instead of a fresh one per test)
+     * each start from an empty user table: a context start per test was most of the build. Sign-in
+     * throttles are not reset; those tests use their own addresses and stay below every limit.
+     */
+    static void removeAll(UserStore store) {
+        for (UserStore.User u : store.all()) store.delete(u.username());
+        if (!store.all().isEmpty()) throw new AssertionError("accounts left over");
+    }
+
     /** An account made a little while ago, with a peppered Argon2id hash and {@code role} (null for none). */
     static void add(UserStore store, Passwords passwords, String name, String password, String role) {
         addWithHash(store, name, passwords.encode(password), role);
