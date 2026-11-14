@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
 <style th:replace="~{login :: glass-style}"></style>
 <style>
-  .hint { margin: 6px 0 0; font-size: 12px; font-weight: 300; color: var(--soft); }
+  .hint { margin: 8px 0 0; font-size: 12px; font-weight: 300; color: var(--soft); }
 </style>
 </head>
 <body>
@@ -32,7 +32,7 @@
     <p class="tag">Ask the owner for an account.</p>
   </header>
 
-  <form class="panel" method="post" action="/signup">
+  <form class="panel" method="post" action="/signup" id="form">
     <span class="label"><span class="pip"></span>New account</span>
 
     <th:block th:if="${problem} != null" th:switch="${problem}">
@@ -87,12 +87,18 @@
     <p class="hint">3 to 32 of a-z, 0-9 . _ -</p>
 
     <label for="p">Password</label>
-    <input id="p" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+    <div class="pw">
+      <input id="p" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <button th:replace="~{login :: eye('p')}"></button>
+    </div>
 
     <label for="c">Password again</label>
-    <input id="c" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+    <div class="pw">
+      <input id="c" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <button th:replace="~{login :: eye('c')}"></button>
+    </div>
 
-    <button type="submit">Ask for access</button>
+    <button type="submit" data-busy="Sending…">Ask for access</button>
   </form>
 
   <nav class="alt">
@@ -116,6 +122,7 @@
   });
 })();
 </script>
+<script th:replace="~{login :: form-script}"></script>
 
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
 <script src="https://example.test/osmosis-badge.js"></script>

@@ -44,7 +44,7 @@ class CustomDomainLoginTest {
         mvc.perform(get("/").param("next", "https://app.example.org/x?y=1"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("next", "https://app.example.org/x?y=1"))
-                .andExpect(content().string(containsString("data-domain=\"example.org\"")));
+                .andExpect(content().string(containsString("Continuing to App")));
     }
 
     @Test

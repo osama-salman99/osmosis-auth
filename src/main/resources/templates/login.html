@@ -169,7 +169,7 @@
   }
 
   .label {
-    font-size: 10px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase;
+    font-size: 11px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase;
     color: var(--soft);
     display: flex; align-items: center; gap: 7px;
   }
@@ -180,9 +180,9 @@
 
   label {
     display: block;
-    font-size: 12px; font-weight: 500; letter-spacing: .01em;
+    font-size: 13px; font-weight: 500; letter-spacing: .01em;
     color: var(--soft);
-    margin: 18px 0 7px;
+    margin: 20px 0 10px;
   }
 
   /* 16px, not smaller: iOS Safari force-zooms the page when a focused input is
@@ -262,6 +262,36 @@
   /* Touch: a finger has no hover, so the press carries the feedback. */
   button:active { transform: scale(.985); transition-duration: 90ms; }
 
+  /* ── show password ──
+     An eye inside the field's right end, 44pt square: phones hide what you type,
+     and a wrong guess costs a pause, so seeing it first saves a round trip. The
+     global button look above is undone here, at higher specificity. */
+  .pw { position: relative; }
+  .pw input { padding-right: 52px; }
+  .pw button, .pw button:active, .pw button:focus-visible {
+    position: absolute; top: 2px; right: 2px;
+    width: 44px; height: 44px; margin: 0; padding: 0;
+    display: grid; place-items: center;
+    border: 0; border-radius: 12px;
+    background: transparent; box-shadow: none; transform: none;
+    color: var(--soft);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pw button:hover { background: transparent; box-shadow: none; transform: none; color: var(--text); }
+  }
+  .pw button:active { color: var(--text); transition-duration: 60ms; }
+  .pw button:focus-visible { outline: 2px solid color-mix(in srgb, var(--red) 65%, transparent); outline-offset: -4px; }
+  .pw button svg { width: 20px; height: 20px; }
+  .pw button .hide, .pw button[aria-pressed=true] .show { display: none; }
+  .pw button[aria-pressed=true] .hide { display: block; }
+
+  /* ── on its way ──
+     The password check takes up to a second; meanwhile the button says so and a
+     second tap does nothing, and the pip breathes, the room's light at work. */
+  form[aria-busy=true] button[type=submit] { cursor: progress; opacity: .82; }
+  form[aria-busy=true] .pip { animation: breathe .8s ease-in-out infinite alternate; }
+  @keyframes breathe { from { opacity: 1; } to { opacity: .25; } }
+
   /* ── notices ──
      Red is this page's own colour now, so a red line of text would read as
      brand rather than as a problem. These are lit strips with a left edge — a
@@ -296,7 +326,7 @@
   }
   .alt a, a.btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    min-height: 40px; padding: 0 16px;
+    min-height: 44px; padding: 0 16px;
     border: 1px solid rgba(var(--lift),.16); border-radius: 12px;
     font-size: 13px; font-weight: 500; color: var(--text); text-decoration: none;
     background: var(--glass);
@@ -351,6 +381,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .field { animation: none; }
+    form[aria-busy=true] .pip { animation: none; opacity: .5; }
     button { transition: background 220ms ease; }
     button:focus-visible,
     button:active { transform: none; }
@@ -370,7 +401,7 @@
     <p class="tag">One sign-in for everything here.</p>
   </header>
 
-  <form class="panel" method="post" action="/login">
+  <form class="panel" method="post" action="/login" id="form">
     <span class="label"><span class="pip"></span>Sign in</span>
 
     <p class="note err" role="alert" th:if="${error}">
@@ -404,15 +435,18 @@
       <span>Accounts are down for a moment. Try again shortly.</span>
     </p>
 
-    <input type="hidden" id="next" name="next" th:value="${next}" th:data-domain="${domain}">
+    <input type="hidden" name="next" th:value="${next}">
 
     <label for="u">Username</label>
     <input id="u" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" value="">
 
     <label for="p">Password</label>
-    <input id="p" name="password" type="password" autocomplete="current-password" autofocus>
+    <div class="pw">
+      <input id="p" name="password" type="password" autocomplete="current-password" autofocus>
+      <button th:replace="~{login :: eye('p')}"></button>
+    </div>
 
-    <button type="submit">Sign in</button>
+    <button type="submit" data-busy="Signing in…">Sign in</button>
   </form>
 
   <nav class="alt">
@@ -426,27 +460,11 @@
 </div>
 
 <footer>
-  <span class="where" id="where">Sign in to continue</span>
+  <span class="where" th:text="${goingTo} != null ? 'Continuing to ' + ${goingTo} : 'Sign in to continue'">Sign in to continue</span>
   <span>One VPS</span>
 </footer>
 
 <script>
-/* Name where signing in will take you, so a login you did not ask for explains
-   itself. Rendered as text from a parsed URL, and only for a host under this
-   site's domain — never as markup, and never for somewhere we don't own. */
-(function () {
-  var next = document.getElementById('next');
-  if (!next || !next.value) return;
-  var domain = next.getAttribute('data-domain') || 'example.test';
-  try {
-    var u = new URL(next.value, window.location.origin);
-    var h = u.hostname, sub = '.' + domain;
-    if (h !== domain && h.slice(-sub.length) !== sub) return;
-    var name = h === domain ? u.host : h.slice(0, -sub.length);
-    document.getElementById('where').textContent = 'Continuing to ' + name;
-  } catch (e) {}
-})();
-
 /* The launcher pauses its drift in a hidden tab; so does this. */
 (function () {
   var field = document.getElementById('field');
@@ -455,6 +473,50 @@
   });
 })();
 </script>
+<script th:fragment="form-script">
+/* Show or hide a password, and hold the form while it is on its way. */
+(function () {
+  var form = document.getElementById('form');
+  if (!form) return;
+  form.querySelectorAll('.pw button').forEach(function (eye) {
+    var input = document.getElementById(eye.getAttribute('aria-controls'));
+    eye.addEventListener('click', function () {
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', String(show));
+      eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      input.focus();
+    });
+  });
+  var go = form.querySelector('button[type=submit]'), label = go.textContent, timer;
+  function reset() {
+    form.removeAttribute('aria-busy');
+    go.textContent = label;
+    clearTimeout(timer);
+  }
+  form.addEventListener('submit', function (e) {
+    if (form.getAttribute('aria-busy') === 'true') { e.preventDefault(); return; }
+    // Hidden again before it goes, so nothing remembers it as plain text.
+    form.querySelectorAll('.pw input').forEach(function (i) { i.type = 'password'; });
+    form.querySelectorAll('.pw button').forEach(function (b) {
+      b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'Show password');
+    });
+    form.setAttribute('aria-busy', 'true');
+    go.textContent = go.getAttribute('data-busy') || label;
+    // A request that never answers must not leave the button dead.
+    timer = setTimeout(reset, 15000);
+  });
+  // Back to this page from the next one: the browser may show it as it was left.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) reset(); });
+})();
+</script>
+<th:block th:if="false">
+  <!-- The eye button, shared with the sign-up page. -->
+  <button th:fragment="eye(target)" type="button" aria-label="Show password" aria-pressed="false" th:attr="aria-controls=${target}">
+    <svg class="show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+    <svg class="hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4"></path><path d="M6.5 7.4C4 9.1 2.5 12 2.5 12S6 18.5 12 18.5c1.7 0 3.2-.5 4.5-1.2"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path><path d="M3 3l18 18"></path></svg>
+  </button>
+</th:block>
 
 <!-- Build-version badge: chip pinned bottom-left; green if this tab is on the
      latest build, red if a newer build is running (stale cache). Like the

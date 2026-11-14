@@ -105,6 +105,18 @@ class SignupTest {
     }
 
     @Test
+    void bothFormsCanShowTheirPasswordsAndNameWhereTheyLead() throws Exception {
+        mvc.perform(get("/").param("next", "https://home-control.example.test/"))
+                .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))
+                .andExpect(content().string(Matchers.containsString("Continuing to Home Control")))
+                .andExpect(content().string(Matchers.containsString("data-busy=")));
+        mvc.perform(get("/signup"))
+                .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))
+                .andExpect(content().string(Matchers.containsString("aria-controls=\"c\"")))
+                .andExpect(content().string(Matchers.containsString("form.setAttribute('aria-busy'")));
+    }
+
+    @Test
     void aSignUpWaitsForTheOwnerWithNoCookie() throws Exception {
         MvcResult r = mvc.perform(signup("192.0.2.1", "Alice.B", "s3cret-enough", "s3cret-enough"))
                 .andExpect(status().isOk())

@@ -123,6 +123,14 @@ public class LoginController {
         return site.loginUrl();
     }
 
+    // The app a sign-in is on its way to, by the name people know it by ("Continuing to Home
+    // Control"); null for the bare domain and this page, which need no explaining.
+    @ModelAttribute("goingTo")
+    public String goingTo(@RequestParam(required = false) String next) {
+        String required = site.requiredFor(site.checkedNext(next));
+        return required == null ? null : Site.appName(required);
+    }
+
     @GetMapping("/")
     public String form(@RequestParam(required = false) String next,
                        @RequestParam(required = false) String error,
