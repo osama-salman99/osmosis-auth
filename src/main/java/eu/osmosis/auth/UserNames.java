@@ -14,7 +14,7 @@ final class UserNames {
             "osmosis", "admin", "administrator", "root", "system", "guest", "auth", "support", "owner",
             "null", "undefined", "none", "nobody", "anonymous", "everyone", "staff", "superuser", "sudo",
             "api", "www", "mail", "postmaster", "help", "info", "security", "login", "logout", "signup",
-            "register", "me", "user", "users", "account", "accounts", "coder", "session", "health");
+            "register", "me", "user", "users", "account", "accounts", "coder", "session", "health", "deploy");
 
     private UserNames() {}
 

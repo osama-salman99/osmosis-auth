@@ -148,6 +148,10 @@ class AdminDashboardTest {
                         .value(Matchers.contains("osmosis", "guest")))
                 .andExpect(jsonPath("$.privileges[?(@.name=='health:deploy')].roles[*]").value(Matchers.contains("osmosis")))
                 .andExpect(jsonPath("$.privileges[?(@.name=='health:deploy')].wholeServer").value(true))
+                .andExpect(jsonPath("$.privileges[?(@.name=='deploy:view')].roles[*]").value(Matchers.contains("osmosis")))
+                .andExpect(jsonPath("$.privileges[?(@.name=='deploy:view')].ownerOnly").value(true))
+                .andExpect(jsonPath("$.privileges[?(@.name=='deploy:edit')].roles[*]").value(Matchers.contains("osmosis")))
+                .andExpect(jsonPath("$.privileges[?(@.name=='deploy:edit')].wholeServer").value(true))
                 .andReturn();
         String body = r.getResponse().getContentAsString();
         assertFalse(body.contains("$2a$"), "no password hash leaves the service");

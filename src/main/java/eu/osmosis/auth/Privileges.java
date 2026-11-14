@@ -48,6 +48,8 @@ final class Privileges {
             of("home:edit", "Change the planner"),
             of("health:view", "See the dashboard"),
             new Privilege("health:deploy", "Deploy and restart services", true, false),
+            new Privilege("deploy:view", "See releases and deploys", false, true),
+            new Privilege("deploy:edit", "Deploy, roll back and remove apps", true, false),
             of("session:view", "See Claude sessions"),
             new Privilege("session:control", "Start and stop Claude sessions", true, false),
             new Privilege("coder:use", "Open the workspace", true, false),
