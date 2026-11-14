@@ -310,7 +310,11 @@
   <header class="top">
     <img src="/favicon.svg" alt="" width="28" height="28">
     <h1>Admin</h1>
-    <a class="btn" th:href="${signOutUrl}" href="/logout" title="Sign out of every osmosis app on this device">
+    <button class="btn" type="button" id="invite" th:data-url="${inviteUrl}" data-url="/signup" title="Send someone the link to ask for an account">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20a6 6 0 0 1 12 0"></path><path d="M19 8v6"></path><path d="M16 11h6"></path></svg>
+      <span>Invite</span>
+    </button>
+    <a class="btn" id="signout" th:href="${signOutUrl}" href="/logout" title="Sign out of every osmosis app on this device">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
       <span>Sign out</span>
     </a>
@@ -459,14 +463,37 @@
     var timer = null, face = Array.prototype.slice.call(btn.childNodes);
     btn.addEventListener('click', function () {
       if (!btn.classList.contains('sure')) {
+        btn.style.minWidth = btn.offsetWidth + 'px';   // the question never shifts the buttons beside it
         btn.classList.add('sure'); btn.replaceChildren(el('span', null, ask));
-        timer = setTimeout(function () { btn.classList.remove('sure'); btn.replaceChildren.apply(btn, face); }, 3500);
+        timer = setTimeout(function () { btn.classList.remove('sure'); btn.replaceChildren.apply(btn, face); btn.style.minWidth = ''; }, 3500);
         return;
       }
       clearTimeout(timer);
       act();
     });
   }
+  // Sign out sits in the corner a thumb reaches by accident, so it asks once more, like the delete buttons.
+  var signOut = document.getElementById('signout');
+  twoStep(signOut, 'Sign out?', function () { location.href = signOut.href; });
+  signOut.addEventListener('click', function (e) { e.preventDefault(); }, true);
+
+  // Invite: the phone's share sheet with the sign-up link, or the link copied where there is none.
+  var invite = document.getElementById('invite');
+  invite.addEventListener('click', function () {
+    var url = new URL(invite.getAttribute('data-url'), location.href).href;
+    var face = Array.prototype.slice.call(invite.childNodes);
+    function copied(ok) {
+      invite.classList.add('done'); invite.replaceChildren(el('span', null, ok ? 'Link copied' : url));
+      setTimeout(function () { invite.classList.remove('done'); invite.replaceChildren.apply(invite, face); }, ok ? 2000 : 6000);
+    }
+    if (navigator.share) {
+      navigator.share({ title: 'osmosis', text: 'Ask for an account here, and I’ll let you in.', url: url })
+        .catch(function () { /* closed the sheet */ });
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(function () { copied(true); }, function () { copied(false); });
+    } else copied(false);
+  });
+
   function deleteButton(u, label, ask) {
     var b = el('button', 'btn danger'); b.type = 'button';
     b.appendChild(icon(TRASH)); b.appendChild(el('span', null, label));
@@ -596,6 +623,11 @@
     var count = document.getElementById('waiting-count');
     count.textContent = String(waiting.length);
     count.hidden = waiting.length === 0;
+    // The home-screen icon carries the same number, so a waiting request shows without opening the app.
+    try {
+      if (waiting.length && navigator.setAppBadge) navigator.setAppBadge(waiting.length).catch(function () {});
+      else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
+    } catch (e) { /* no badge on this device */ }
     drawPrivileges(data.privileges || []);
   }
 

@@ -81,7 +81,7 @@ public class AdminController {
         ModelAndView mv = new ModelAndView("admin");
         mv.addObject("csrf", csrfToken(cookie));
         mv.addObject("owner", owner);
-        mv.addObject("domain", site.domain());
+        mv.addObject("inviteUrl", site.loginUrl() + "signup");
         mv.addObject("signOutUrl", site.logoutUrl(site.adminUrl()));
         return mv;
     }
