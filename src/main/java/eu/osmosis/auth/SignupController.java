@@ -46,11 +46,6 @@ public class SignupController {
         this.clientIp = clientIp;
     }
 
-    @ModelAttribute("domain")
-    public String domain() {
-        return site.domain();
-    }
-
     @ModelAttribute("assets")
     public String assets() {
         return site.loginUrl();

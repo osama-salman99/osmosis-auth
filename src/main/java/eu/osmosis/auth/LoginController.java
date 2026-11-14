@@ -110,12 +110,6 @@ public class LoginController {
         }
     }
 
-    // The login page names where signing in will take you, but only for a host under this domain.
-    @ModelAttribute("domain")
-    public String domain() {
-        return site.domain();
-    }
-
     // Where the notice pages load this service's own look from: absolute, because /verify shows
     // them on other hosts too.
     @ModelAttribute("assets")
@@ -374,7 +368,6 @@ public class LoginController {
             mv.addObject("kind", "noaccess");
             mv.addObject("app", Site.appName(required));
             mv.addObject("signOutUrl", site.logoutUrl(page));
-            mv.addObject("domain", site.domain());
             mv.addObject("assets", site.loginUrl());
             return mv;
         }
