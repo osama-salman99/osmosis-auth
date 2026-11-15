@@ -302,6 +302,21 @@
   }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* Switching tabs: the fleet's switch (as on Health). The old panel's picture slides 24px away from the
+     way you are going and fades out; the new one slides in 24px from its own side. Only the pictures move,
+     never the live page; the tab row and the version badge sit on their own layers and stay put. */
+  .tabs { view-transition-name: tx-bar; }
+  #osmosis-ver { view-transition-name: tx-badge; }
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-group(tx-bar), ::view-transition-new(tx-bar),
+  ::view-transition-group(tx-badge), ::view-transition-new(tx-badge) { animation: none; }
+  ::view-transition-old(tx-bar), ::view-transition-old(tx-badge) { display: none; }
+  ::view-transition-group(tx-page) { animation: none; }
+  ::view-transition-old(tx-page) { animation: tx-out 170ms cubic-bezier(.4,0,1,1) both; }
+  ::view-transition-new(tx-page) { animation: tx-in 280ms cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes tx-out { to { opacity: 0; transform: translateX(var(--tx-out, 0)); } }
+  @keyframes tx-in { from { opacity: 0; transform: translateX(var(--tx-in, 0)); } }
 </style>
 </head>
 <body>
@@ -686,6 +701,25 @@
 
   // Tabs: the open one is kept in the address (#privileges), so a reload or a shared link opens it again.
   var tabs = ['accounts', 'privileges'];
+  // A switch the eye can follow: the panels change inside a view transition (see the style sheet), with
+  // the slide pointing the way the tabs run. Reduced motion, or a browser without it: the plain swap.
+  function switchTo(name, focus) {
+    var from = tabs.filter(function (t) { return !document.getElementById('p-' + t).hidden; })[0];
+    if (from === name || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(name, focus); return; }
+    var dir = tabs.indexOf(name) > tabs.indexOf(from) ? 1 : -1, root = document.documentElement.style;
+    root.setProperty('--tx-out', (-dir * 24) + 'px');
+    root.setProperty('--tx-in', (dir * 24) + 'px');
+    var old = document.getElementById('p-' + from), next = document.getElementById('p-' + name);
+    old.style.viewTransitionName = 'tx-page';
+    try {
+      var vt = document.startViewTransition(function () {
+        old.style.viewTransitionName = '';
+        next.style.viewTransitionName = 'tx-page';
+        show(name, focus);
+      });
+      vt.finished.finally(function () { next.style.viewTransitionName = ''; });
+    } catch (e) { old.style.viewTransitionName = ''; show(name, focus); }
+  }
   function show(name, focus) {
     tabs.forEach(function (t) {
       var b = document.getElementById('tab-' + t), on = t === name;
@@ -699,13 +733,13 @@
   tabs.forEach(function (t, i) {
     var b = document.getElementById('tab-' + t);
     b.addEventListener('click', function () {
-      show(t);
+      switchTo(t);
       history.replaceState(null, '', t === 'accounts' ? location.pathname : '#' + t);
     });
     b.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       var next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-      show(next, true);
+      switchTo(next, true);
       history.replaceState(null, '', next === 'accounts' ? location.pathname : '#' + next);
     });
   });
