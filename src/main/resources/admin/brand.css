@@ -1,4 +1,4 @@
 /* admin's colour, made with the icons beside this file by osmosis-index's icon tool from its
    colours.mjs, the one place it is written down: change it there, never here. */
-:root { --brand: #8CC4F8; --brand-ink: #8CC4F8; --brand-deep: #0E2C4F; --admin: #8CC4F8; --admin-ink: #8CC4F8; }
-@media (prefers-color-scheme: light) { :root { --brand-ink: #2B67A6; --admin-ink: #2B67A6; } }
+:root { --brand: #DD628E; --brand-ink: #DD628E; --brand-deep: #3F0318; --admin: #DD628E; --admin-ink: #DD628E; }
+@media (prefers-color-scheme: light) { :root { --brand-ink: #8E0240; --admin-ink: #8E0240; } }

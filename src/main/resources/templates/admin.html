@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
-<style>html{background:#F4F8FC}@media (prefers-color-scheme: dark){html{background:#0B1520}}</style>
+<style>html{background:#FCF6F7}@media (prefers-color-scheme: dark){html{background:#1E0F14}}</style>
 <script>
 /* In its first frame as a home-screen app, iOS reports no status bar (a top safe area of 0) and then
    moves the whole page down by it. The page keeps the height this phone reported last time and uses
@@ -34,8 +34,8 @@
   look();
 })();
 </script>
-<meta name="theme-color" content="#F4F8FC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0B1520" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FCF6F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1E0F14" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Admin">
@@ -49,17 +49,17 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png">
 <link rel="stylesheet" href="/brand.css">
 <style>
-  /* A plain working tool in baby blue and white: one table, square-ish corners, hairlines, no shadows,
-     every column lined up across every row. The blue comes from /brand.css (--brand, --brand-ink). */
+  /* A plain working tool in rose and white: one table, square-ish corners, hairlines, no shadows,
+     every column lined up across every row. The rose comes from /brand.css (--brand, --brand-ink). */
   :root {
-    --page: #F4F8FC;
+    --page: #FCF6F7;
     --card: #FFFFFF;
-    --head: #EDF5FD;          /* the table's header band: the palest baby blue */
-    --line: #D5E2EF;
-    --line-soft: #E6EEF6;
-    --text: #0F2133;
-    --soft: #5B6D80;
-    --on-brand: #0B2540;      /* text on a baby-blue fill */
+    --head: #FCF0F3;          /* the table's header band: the palest rose */
+    --line: #EEDADF;
+    --line-soft: #F5E9EC;
+    --text: #30171F;
+    --soft: #7E626A;
+    --on-brand: #3B1623;      /* text on a rose fill */
     --wait: #A35F00;
     --danger: #C0303B;
     --r: 6px;                 /* one corner size for every container and button */
@@ -67,13 +67,13 @@
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --page: #0B1520;
-      --card: #101D2A;
-      --head: #13263A;
-      --line: #22374C;
-      --line-soft: #1A2C3E;
-      --text: #E5EEF7;
-      --soft: #8EA2B6;
+      --page: #1E0F14;
+      --card: #28161B;
+      --head: #361B24;
+      --line: #492B34;
+      --line-soft: #3B222A;
+      --text: #F6E9EC;
+      --soft: #B4969E;
       --wait: #F0B04A;
       --danger: #FF7C86;
     }
@@ -148,7 +148,7 @@
   .btn.danger.sure:active { background: var(--danger); }
   @media (pointer: coarse) { .btn { height: 40px; } }
 
-  /* Tabs: plain words on one rule, the open one underlined in the blue. */
+  /* Tabs: plain words on one rule, the open one underlined in the rose. */
   .tabs { display: flex; gap: 4px; margin: 0 0 24px; border-bottom: 1px solid var(--line); }
   .tab {
     display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 var(--x); margin-bottom: -1px;
