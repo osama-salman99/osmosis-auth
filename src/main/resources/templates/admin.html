@@ -638,11 +638,8 @@
     var count = document.getElementById('waiting-count');
     count.textContent = String(waiting.length);
     count.hidden = waiting.length === 0;
-    // The home-screen icon carries the same number, so a waiting request shows without opening the app.
-    try {
-      if (waiting.length && navigator.setAppBadge) navigator.setAppBadge(waiting.length).catch(function () {});
-      else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
-    } catch (e) { /* no badge on this device */ }
+    // No number on the home-screen icon: clear one an older version left there.
+    try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) { /* no badge on this device */ }
     drawPrivileges(data.privileges || []);
   }
 
