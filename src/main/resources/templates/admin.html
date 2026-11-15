@@ -99,11 +99,13 @@
   .wrap { max-width: 820px; margin: 0 auto; }
 
   /* As an iPhone home-screen app, iOS keeps fixed things inside the first 812pt of an 874pt screen
-     unless the page is exactly 100vh tall, so the page scrolls inside a 100vh box (as Cart does). */
+     unless the page is exactly 100vh tall, so the page scrolls inside a 100vh box (as Cart does),
+     and the badge is lowered by the same difference. */
   @media (display-mode: standalone) {
     html, body { overflow: hidden; }
     body { height: 100vh; }
     .page { position: absolute; top: 0; left: 0; right: 0; height: 100vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    html #osmosis-ver { position: absolute; bottom: calc(24px + 100% - 100vh); }
   }
   /* iOS 27 blurs the top ~98pt of a home-screen app, so there the title starts 1.75rem lower. */
   @media (display-mode: standalone) and (orientation: portrait) {
@@ -303,11 +305,13 @@
 
   /* Switching tabs: the fleet's switch (as on Health). The old panel's picture slides 24px away from the
      way you are going and fades out; the new one slides in 24px from its own side. Only the pictures move,
-     never the live page; the tab row sits on its own layer and stays put. */
+     never the live page; the tab row and the version badge sit on their own layers and stay put. */
   .tabs { view-transition-name: tx-bar; }
+  #osmosis-ver { view-transition-name: tx-badge; }
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-  ::view-transition-group(tx-bar), ::view-transition-new(tx-bar) { animation: none; }
-  ::view-transition-old(tx-bar) { display: none; }
+  ::view-transition-group(tx-bar), ::view-transition-new(tx-bar),
+  ::view-transition-group(tx-badge), ::view-transition-new(tx-badge) { animation: none; }
+  ::view-transition-old(tx-bar), ::view-transition-old(tx-badge) { display: none; }
   ::view-transition-group(tx-page) { animation: none; }
   ::view-transition-old(tx-page) { animation: tx-out 170ms cubic-bezier(.4,0,1,1) both; }
   ::view-transition-new(tx-page) { animation: tx-in 280ms cubic-bezier(.2,.8,.2,1) both; }
@@ -769,6 +773,8 @@
 })();
 </script>
 
+<div id="osmosis-ver">@OSMOSIS_VERSION@</div>
+<script src="https://example.test/osmosis-badge.js"></script>
 <script src="https://example.test/osmosis-fit.js" defer></script>
 <script>
   // iOS only applies :active (the pressed look) once some touch listener exists.
