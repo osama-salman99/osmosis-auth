@@ -47,7 +47,7 @@ final class Privileges {
             of("home:view", "See the planner"),
             of("home:edit", "Change the planner"),
             of("health:view", "See the dashboard"),
-            new Privilege("health:deploy", "Deploy and restart services", true, false),
+            new Privilege("health:edit", "Mark warnings seen, phone alerts", false, true),
             new Privilege("deploy:view", "See releases and deploys", false, true),
             new Privilege("deploy:edit", "Deploy, roll back and remove apps", true, false),
             of("session:view", "See Claude sessions"),
