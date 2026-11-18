@@ -73,14 +73,58 @@ class CachePolicyConfig {
                 return;
             }
             response.setHeader(HttpHeaders.CACHE_CONTROL, versioned ? KEEP : NO_STORE);
-            chain.doFilter(request, new PinnedCacheHeaders(response));
+            chain.doFilter(request, new PinnedCacheHeaders(response, versioned));
         }
     }
 
-    /** A response that has already decided how it may be cached and will not be talked out of it. */
+    /**
+     * A response that has already decided how it may be cached and will not be talked out of it — except that
+     * a kept file only stays kept when it is actually sent: a redirect, a refusal or an error for
+     * {@code /brand.css?v=v81} goes back to {@code no-store}, or the phone would keep that answer for a year
+     * and the page would never get its styles again until the next release.
+     */
     private static class PinnedCacheHeaders extends HttpServletResponseWrapper {
-        PinnedCacheHeaders(HttpServletResponse response) {
+        private final boolean kept;
+
+        PinnedCacheHeaders(HttpServletResponse response, boolean kept) {
             super(response);
+            this.kept = kept;
+        }
+
+        private void unlessSent(int status) {
+            if (kept && status != SC_OK && status != SC_NOT_MODIFIED) {
+                ((HttpServletResponse) getResponse()).setHeader(HttpHeaders.CACHE_CONTROL, NO_STORE);
+            }
+        }
+
+        @Override
+        public void setStatus(int sc) {
+            unlessSent(sc);
+            super.setStatus(sc);
+        }
+
+        @Override
+        public void sendError(int sc) throws IOException {
+            unlessSent(sc);
+            super.sendError(sc);
+        }
+
+        @Override
+        public void sendError(int sc, String msg) throws IOException {
+            unlessSent(sc);
+            super.sendError(sc, msg);
+        }
+
+        @Override
+        public void sendRedirect(String location) throws IOException {
+            unlessSent(SC_FOUND);
+            super.sendRedirect(location);
+        }
+
+        @Override
+        public void sendRedirect(String location, int sc, boolean clearBuffer) throws IOException {
+            unlessSent(sc);
+            super.sendRedirect(location, sc, clearBuffer);
         }
 
         private static boolean pinned(String name) {
