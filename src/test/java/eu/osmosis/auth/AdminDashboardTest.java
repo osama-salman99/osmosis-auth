@@ -126,7 +126,8 @@ class AdminDashboardTest {
         mvc.perform(onAdmin(get("/")).cookie(owner))
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Waiting for approval")))
-                .andExpect(header().string("X-Frame-Options", "DENY"))
+                // Framed by the launcher only (it opens every app inside itself on the phone), by no other site.
+                .andExpect(header().string("Content-Security-Policy", "frame-ancestors 'self' https://example.test"))
                 .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
         assertEquals(64, tokenFor(owner).length());
     }

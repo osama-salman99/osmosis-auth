@@ -259,8 +259,9 @@ public class AdminController {
 
     private static void guard(HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        response.setHeader("X-Frame-Options", "DENY");
-        response.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+        // Only the launcher (example.test) may show the admin page inside itself: on the phone it opens every app
+        // in a frame, as iOS would otherwise show the link in its in-app browser. No other site may frame it.
+        response.setHeader("Content-Security-Policy", "frame-ancestors 'self' https://example.test");
         response.setHeader("Referrer-Policy", "same-origin");
     }
 
