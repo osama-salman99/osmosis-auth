@@ -440,11 +440,13 @@
     <input type="hidden" name="next" th:value="${next}">
 
     <label for="u">Username</label>
-    <input id="u" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" value="">
+    <input id="u" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none"
+           enterkeyhint="next" required th:value="${username}" th:autofocus="${username == null or #strings.isEmpty(username)}">
 
     <label for="p">Password</label>
     <div class="pw">
-      <input id="p" name="password" type="password" autocomplete="current-password" autofocus>
+      <input id="p" name="password" type="password" autocomplete="current-password" enterkeyhint="go"
+             th:autofocus="${username != null and !#strings.isEmpty(username)}">
       <button th:replace="~{login :: eye('p')}"></button>
     </div>
 
@@ -496,8 +498,21 @@
     go.textContent = label;
     clearTimeout(timer);
   }
+  // A wrong password comes back as a fresh page: put the name typed a moment ago back, and the cursor
+  // in the password. Kept for this tab only.
+  var who = form.querySelector('input[autocomplete=username]');
+  if (who && form.action.indexOf('/login') >= 0) {
+    try {
+      var typed = sessionStorage.getItem('osmosis-typed-name');
+      if (typed && !who.value && /[?&]error=/.test(location.search)) {
+        who.value = typed;
+        var pw = document.getElementById('p'); if (pw) pw.focus();
+      }
+    } catch (e) { /* no storage: the name is typed again */ }
+  }
   form.addEventListener('submit', function (e) {
     if (form.getAttribute('aria-busy') === 'true') { e.preventDefault(); return; }
+    if (who && form.action.indexOf('/login') >= 0) { try { sessionStorage.setItem('osmosis-typed-name', who.value); } catch (x) { /* fine */ } }
     // Hidden again before it goes, so nothing remembers it as plain text.
     form.querySelectorAll('.pw input').forEach(function (i) { i.type = 'password'; });
     form.querySelectorAll('.pw button').forEach(function (b) {

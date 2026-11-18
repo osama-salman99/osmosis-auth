@@ -128,10 +128,22 @@ public class LoginController {
     @GetMapping("/")
     public String form(@RequestParam(required = false) String next,
                        @RequestParam(required = false) String error,
+                       @CookieValue(name = KnownDevice.NAME, required = false) String device,
+                       @CookieValue(name = KnownDevice.USER_NAME, required = false) String userDevice,
                        Model model) {
         model.addAttribute("next", site.checkedNext(next));
         model.addAttribute("error", error != null);
+        model.addAttribute("username", rememberedName(device, userDevice));
         return "login";
+    }
+
+    // The name this device signed in with before, read from its own signed "known device" mark, so
+    // the form never shows anyone a name they did not type here themselves (it used to say the
+    // owner's to every visitor). The owner's mark wins when a device holds both.
+    private String rememberedName(String device, String userDevice) {
+        long now = Instant.now().getEpochSecond();
+        if (KnownDevice.valid(ssoKey, device, now)) return adminUsername;
+        return KnownDevice.userOf(ssoKey, userDevice, now);
     }
 
     @PostMapping("/login")
@@ -145,6 +157,8 @@ public class LoginController {
                         Model model) {
         String dest = site.checkedNext(next);
         model.addAttribute("next", dest);
+        // A form shown again (a pause, a busy moment) keeps the name that was typed.
+        model.addAttribute("username", username.length() <= 64 ? username : null);
         // Only the login page may send this form. A sign-in forged from another site could put the
         // visitor's browser into someone else's account, or guess passwords from the visitor's
         // address, so it is refused before anything is checked or counted. A request with neither

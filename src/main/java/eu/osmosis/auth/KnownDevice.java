@@ -81,6 +81,24 @@ public final class KnownDevice {
         }
     }
 
+    /**
+     * The account a valid, unexpired {@link #USER_NAME} mark was earned on, or null. The sign-in page
+     * fills the name in from it, so a device sees only the name it signed in with itself.
+     */
+    public static String userOf(String ssoKey, String value, long now) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            String raw = new String(Base64.getUrlDecoder().decode(value.trim()), StandardCharsets.UTF_8);
+            int i2 = raw.lastIndexOf(':');
+            int i1 = i2 <= 0 ? -1 : raw.lastIndexOf(':', i2 - 1);
+            if (i1 <= 0) return null;
+            String user = raw.substring(0, i1);
+            return validFor(ssoKey, value, user, now) ? user : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     private static String signUser(String ssoKey, String msg) {
         return HexFormat.of().formatHex(hmac(hmac(ssoKey.getBytes(StandardCharsets.UTF_8), "known-device-user"), msg));
     }
