@@ -46,6 +46,8 @@ public class AdminController {
     private static final Logger log = LoggerFactory.getLogger(AdminController.class);
 
     static final String CSRF_HEADER = "X-CSRF-Token";
+    /** The longest a role can be given "for a while"; longer is "for good". */
+    static final int MAX_DAYS = 366;
     private static final List<String> ICONS = List.of(
             "favicon.svg", "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
             "icon-maskable-512.png", "brand.css", "manifest.json", "startup-dark.png");
@@ -112,6 +114,7 @@ public class AdminController {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("username", u.username());
                 m.put("role", Access.effectiveRole(u.role()));
+                m.put("roleUntil", Access.effectiveRole(u.role()) == null ? null : u.roleUntil());
                 m.put("createdAt", u.createdAt());
                 m.put("lastSignIn", u.lastSignIn());
                 users.add(m);
@@ -162,12 +165,20 @@ public class AdminController {
         String role = r == null || ((String) r).isEmpty() ? null : (String) r;
         if (Roles.OWNER.equals(role)) return json(400, Map.of("error", "only the owner holds osmosis"));
         if (role != null && !Roles.exists(role)) return json(400, Map.of("error", "unknown role"));
+        // For a while: {"days": 7} ends the role a week from now; no days (or null) is for good.
+        Object d = body == null ? null : body.get("days");
+        Long until = null;
+        if (d != null) {
+            if (!(d instanceof Integer days) || days < 1 || days > MAX_DAYS) return json(400, Map.of("error", "days"));
+            until = Instant.now().getEpochSecond() + days * 86_400L;
+        }
         try {
-            if (!store.setRole(name, role)) return json(404, Map.of("error", "no such user"));
+            if (!store.setRole(name, role, until)) return json(404, Map.of("error", "no such user"));
         } catch (UserStore.Unavailable e) {
             return json(503, Map.of("error", "unavailable"));
         }
-        log.info("Owner changed an account's role to {}", role == null ? "none" : role);
+        log.info("Owner changed an account's role to {}{}", role == null ? "none" : role,
+                role != null && until != null ? " for " + d + " days" : "");
         return json(200, Map.of("ok", true));
     }
 

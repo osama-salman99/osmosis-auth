@@ -46,8 +46,13 @@ public class Access {
         Optional<UserStore.User> u = store.find(id.user());
         if (u.isEmpty()) return null;
         if (id.issuedAt() <= u.get().sessionsValidAfter()) return null;
-        String role = effectiveRole(u.get().role());
+        String role = activeRole(u.get(), Instant.now().getEpochSecond());
         return new Me(id.user(), false, role, Roles.privileges(role));
+    }
+
+    /** An account's role as it counts right now: none once a role given for a while has ended. */
+    static String activeRole(UserStore.User u, long now) {
+        return u.roleEnded(now) ? null : effectiveRole(u.role());
     }
 
     /** A stored role as it counts for someone who is not the owner: the owner's own role never does. */

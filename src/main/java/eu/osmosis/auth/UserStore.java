@@ -34,9 +34,24 @@ public class UserStore {
                 sessions_valid_after bigint NOT NULL
             )""";
 
-    /** One account. Times are epoch seconds. */
+    /**
+     * Added 2026-11-18: when a role stops counting (epoch seconds), or null for no end. Added to a
+     * table that already has rows, so it has to allow nothing in it.
+     */
+    static final String ROLE_UNTIL = "ALTER TABLE users ADD COLUMN IF NOT EXISTS role_until bigint NULL";
+
+    private static final String COLUMNS =
+            "username, password_hash, role, created_at, last_sign_in, sessions_valid_after, role_until";
+
+    /** One account. Times are epoch seconds; {@code roleUntil} is when the role stops counting (null: never). */
     public record User(String username, String passwordHash, String role, long createdAt,
-                       Long lastSignIn, long sessionsValidAfter) {
+                       Long lastSignIn, long sessionsValidAfter, Long roleUntil) {
+
+        /** True when a role was given for a while and that while is over. */
+        public boolean roleEnded(long now) {
+            return roleUntil != null && roleUntil <= now;
+        }
+
         @Override
         public String toString() {
             // Never the hash, wherever a record ends up printed.
@@ -75,6 +90,7 @@ public class UserStore {
     private boolean tryEnsureSchema() {
         try {
             jdbc.sql(SCHEMA).update();
+            jdbc.sql(ROLE_UNTIL).update();
             if (!ready) log.info("User table ready");
             ready = true;
             return true;
@@ -102,16 +118,14 @@ public class UserStore {
     }
 
     public Optional<User> find(String username) {
-        return run("find", () -> jdbc.sql("SELECT username, password_hash, role, created_at, last_sign_in, "
-                        + "sessions_valid_after FROM users WHERE username = ?")
+        return run("find", () -> jdbc.sql("SELECT " + COLUMNS + " FROM users WHERE username = ?")
                 .param(username)
                 .query(UserStore::row)
                 .optional());
     }
 
     public List<User> all() {
-        return run("list", () -> jdbc.sql("SELECT username, password_hash, role, created_at, last_sign_in, "
-                        + "sessions_valid_after FROM users ORDER BY created_at, username")
+        return run("list", () -> jdbc.sql("SELECT " + COLUMNS + " FROM users ORDER BY created_at, username")
                 .query(UserStore::row)
                 .list());
     }
@@ -148,10 +162,16 @@ public class UserStore {
                 .update());
     }
 
-    /** False when there is no such account. */
+    /** A role for good. False when there is no such account. */
     public boolean setRole(String username, String role) {
-        return run("role", () -> jdbc.sql("UPDATE users SET role = ? WHERE username = ?")
-                .params(role, username)
+        return setRole(username, role, null);
+    }
+
+    /** A role until {@code until} (epoch seconds; null for good, and always null with no role). False when there is no such account. */
+    public boolean setRole(String username, String role, Long until) {
+        Long end = role == null ? null : until;
+        return run("role", () -> jdbc.sql("UPDATE users SET role = ?, role_until = ? WHERE username = ?")
+                .params(role, end, username)
                 .update()) == 1;
     }
 
@@ -172,7 +192,9 @@ public class UserStore {
     private static User row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         long lastSignIn = rs.getLong("last_sign_in");
         Long last = rs.wasNull() ? null : lastSignIn;
+        long roleUntil = rs.getLong("role_until");
+        Long until = rs.wasNull() ? null : roleUntil;
         return new User(rs.getString("username"), rs.getString("password_hash"), rs.getString("role"),
-                rs.getLong("created_at"), last, rs.getLong("sessions_valid_after"));
+                rs.getLong("created_at"), last, rs.getLong("sessions_valid_after"), until);
     }
 }

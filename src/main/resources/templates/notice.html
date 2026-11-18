@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title th:text="${kind} == 'noaccess' ? 'No access' : 'Waiting for approval'">Waiting for approval</title>
+<title th:text="${kind} == 'noaccess' ? 'No access' : (${kind} == 'ended' ? 'Access ended' : 'Waiting for approval')">Waiting for approval</title>
 <!-- Absolute: this page is also shown on other hosts (Coder, through /verify), where a relative
      address would ask that host, behind the same wall, for the files. -->
 <link rel="stylesheet" th:href="${assets} + 'brand.css'" href="/brand.css">
@@ -58,12 +58,12 @@
   </section>
 
   <section class="panel" th:unless="${kind} == 'noaccess'">
-    <span class="label"><span class="pip"></span>Waiting</span>
+    <span class="label"><span class="pip"></span><span th:text="${kind} == 'ended' ? 'Access ended' : 'Waiting'">Waiting</span></span>
     <p class="big wait">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
-      <span>Waiting for the owner's approval</span>
+      <span th:text="${kind} == 'ended' ? 'Your access has ended' : 'Waiting for the owner\'s approval'">Waiting for the owner's approval</span>
     </p>
-    <p class="sub">Sign in again once you're let in.</p>
+    <p class="sub" th:text="${kind} == 'ended' ? 'The owner let you in for a while. Ask them to let you in again.' : 'Sign in again once you\'re let in.'">Sign in again once you're let in.</p>
     <div class="actions">
       <a class="btn" th:href="${assets} + '?next=' + ${#uris.escapeQueryParam(next ?: '')}" href="/">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>

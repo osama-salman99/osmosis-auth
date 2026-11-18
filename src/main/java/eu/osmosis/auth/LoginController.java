@@ -255,10 +255,11 @@ public class LoginController {
         }
 
         upgradeUserHash(row, password);
-        String role = Access.effectiveRole(row.role());
+        String role = Access.activeRole(row, now);
         if (role == null) {
-            // Right password, but the owner has not let them in yet: no cookie.
-            model.addAttribute("kind", "waiting");
+            // Right password, but the owner has not let them in yet, or let them in for a while that is
+            // over: no cookie.
+            model.addAttribute("kind", Access.effectiveRole(row.role()) != null ? "ended" : "waiting");
             return "notice";
         }
         String required = site.requiredFor(dest);

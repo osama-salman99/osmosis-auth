@@ -226,8 +226,11 @@
   /* The table. Header and rows share one column template, so every value sits under its heading. */
   .table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
   .waiting .table { border-color: color-mix(in srgb, var(--wait) 45%, var(--line)); }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 112px 128px 40px; align-items: center; column-gap: 16px; padding: 0 var(--x); }
-  .waiting .cols { grid-template-columns: minmax(0, 1fr) 128px 300px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 196px 128px 40px; align-items: center; column-gap: 16px; padding: 0 var(--x); }
+  .waiting .cols { grid-template-columns: minmax(0, 1fr) 128px; }
+  .waiting .cells .for, .waiting .cells .acts { grid-column: 1 / -1; }
+  .waiting .cells .for { margin-top: 10px; }
+  .waiting .cells .acts { margin-top: 8px; }
   .thead {
     height: 36px; background: var(--head); border-bottom: 1px solid var(--line);
     font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
@@ -239,6 +242,28 @@
   .cells { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
   .name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
   .meta { display: contents; }
+  .role { display: inline-flex; align-items: center; gap: 10px; }
+  /* How long a role still counts: an hourglass and the time left; once over, a red "Ended". */
+  .left { display: inline-flex; align-items: center; gap: 5px; color: var(--soft); font-size: 14px; white-space: nowrap; }
+  .left svg { width: 14px; height: 14px; flex: none; }
+  .left.ended { height: 22px; padding: 0 7px; border-radius: 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em;
+    color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); }
+
+  /* For how long: four firm segments in one hairline box, the picked one filled. */
+  .for { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .for legend { padding: 0 0 6px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); }
+  .seg label { flex: 1 1 auto; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; min-height: 36px;
+    padding: 0 4px; font-size: 14px; font-weight: 500; color: var(--soft); cursor: pointer; white-space: nowrap;
+    border-left: 1px solid var(--line); -webkit-tap-highlight-color: transparent; transition: background 120ms ease, color 120ms ease; }
+  .seg label:first-child { border-left: 0; }
+  .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  /* Picked: filled and underlined, same weight, so no segment changes width. */
+  .seg label:has(input:checked) { background: var(--head); color: var(--brand-ink); box-shadow: inset 0 -2px 0 var(--brand-ink); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: -3px; }
+  .seg label:active { background: var(--head); transition-duration: 40ms; }
+  @media (pointer: coarse) { .seg label { min-height: 44px; } }
+  .edit .for[hidden] { display: none; }
   .when { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: 14px; white-space: nowrap; }
   .when svg { width: 14px; height: 14px; flex: none; }
   .acts { display: flex; gap: 8px; justify-self: end; }
@@ -312,7 +337,8 @@
     .cells .name { grid-column: 1; grid-row: 1; }
     .meta { display: flex; align-items: center; gap: 10px; grid-column: 1; grid-row: 2; }
     .cells .end, .cells .acts { grid-column: 2; grid-row: 1 / span 2; }
-    .waiting .cells .acts { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; margin-top: 6px; }
+    .waiting .cells .for { grid-column: 1 / -1; grid-row: 3; margin-top: 6px; }
+    .waiting .cells .acts { grid-column: 1 / -1; grid-row: 4; justify-self: stretch; margin-top: 4px; }
     .waiting .acts .btn.primary { flex: 1; }
     .opt { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; padding: 10px 12px; }
     .opt .tag { justify-self: start; }
@@ -383,7 +409,7 @@
         <li class="row">
           <div class="cols cells">
             <span class="name" th:text="${owner}">osmosis</span>
-            <span class="meta"><span><span class="tag" title="The owner: everything, always">OSMOSIS</span></span><span></span></span>
+            <span class="meta"><span class="role"><span class="tag" title="The owner: everything, always">OSMOSIS</span></span><span></span></span>
             <span class="end lock" title="The owner's role can't be changed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span>
           </div>
         </li>
@@ -472,6 +498,55 @@
     t.title = title;
     return t;
   }
+  var HOURGLASS = ['M7 3h10', 'M7 21h10', 'M8 3v3.5a4 4 0 0 0 1.6 3.2L12 12l2.4-2.3A4 4 0 0 0 16 6.5V3', 'M8 21v-3.5a4 4 0 0 1 1.6-3.2L12 12l2.4 2.3a4 4 0 0 1 1.6 3.2V21'];
+  // The choices for how long a role counts, in days (0 = for good).
+  var SPANS = [{ days: 1, text: '1 day' }, { days: 7, text: '1 week' }, { days: 30, text: '1 month' }, { days: 0, text: 'Always' }];
+  function spanText(days) { return days ? SPANS.filter(function (x) { return x.days === days; })[0].text : 'Always'; }
+  function leftText(until) {
+    var d = until - Math.floor(Date.now() / 1000);
+    if (d < 3600) return Math.max(1, Math.ceil(d / 60)) + 'm left';
+    if (d < 86400) return Math.floor(d / 3600) + 'h left';
+    return Math.round(d / 86400) + 'd left';
+  }
+  // The time a role still counts, or "Ended" once it is over; nothing for a role given for good.
+  function endCell(u) {
+    if (!u.roleUntil) return null;
+    var now = Math.floor(Date.now() / 1000);
+    var t;
+    if (u.roleUntil <= now) {
+      t = el('span', 'left ended', 'ENDED');
+      t.title = 'Ended ' + when(u.roleUntil) + '. Edit to let them in again.';
+    } else {
+      t = el('span', 'left');
+      t.appendChild(icon(HOURGLASS));
+      t.appendChild(document.createTextNode(leftText(u.roleUntil)));
+      t.title = 'Until ' + when(u.roleUntil);
+    }
+    return t;
+  }
+  // "For how long": a row of segments; 'keep' is offered when the account already has an end.
+  var segN = 0, waitDays = {};
+  function spanPicker(current, keepUntil, onPick) {
+    var fs = el('fieldset', 'for');
+    fs.appendChild(el('legend', null, 'For how long'));
+    var row = el('div', 'seg'), name = 'span-' + (++segN);
+    // Keeping the end it has: just its date, so five choices still fit a phone's width.
+    var opts = keepUntil ? [{ days: 'keep', text: new Date(keepUntil * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), title: 'Keep: until ' + when(keepUntil) }].concat(SPANS) : SPANS;
+    opts.forEach(function (o) {
+      var lab = el('label'), input = el('input');
+      input.type = 'radio'; input.name = name; input.value = String(o.days); input.checked = o.days === current;
+      input.addEventListener('change', function () { onPick(o.days); });
+      lab.appendChild(input); lab.appendChild(document.createTextNode(o.text));
+      if (o.title) lab.title = o.title;
+      row.appendChild(lab);
+    });
+    fs.appendChild(row);
+    return fs;
+  }
+  function roleBody(role, days) {
+    return days && days !== 'keep' ? { role: role, days: days } : { role: role };
+  }
+
   function tag(role) {
     return role ? el('span', 'tag', role.toUpperCase()) : el('span', 'tag none', 'NO ROLE');
   }
@@ -520,8 +595,8 @@
     else if (res.body && res.body.error === 'csrf') say('Reload the page and try again.');
     else say('That didn’t save. Try again.');
   }
-  function setRole(name, role) {
-    return call('POST', '/api/users/' + encodeURIComponent(name) + '/role', { role: role });
+  function setRole(name, body) {
+    return call('POST', '/api/users/' + encodeURIComponent(name) + '/role', body);
   }
 
   var roles = [];
@@ -589,6 +664,9 @@
     var meta = el('span', 'meta');
     meta.appendChild(timeCell(u.createdAt, 'Signed up ' + when(u.createdAt)));
     c.appendChild(meta);
+    // The pick survives the list being redrawn (a refresh, a panel opening elsewhere).
+    var days = waitDays[u.username] || 0;
+    c.appendChild(spanPicker(days, null, function (d) { days = d; waitDays[u.username] = d; }));
     var acts = el('div', 'acts');
     roles.filter(function (r) { return r.assignable; }).forEach(function (r) {
       var ok = el('button', 'btn primary'); ok.type = 'button';
@@ -596,8 +674,11 @@
       ok.title = (r.reaches || []).join(', ');
       ok.addEventListener('click', function () {
         ok.disabled = true;
-        setRole(u.username, r.name).then(function (res) {
-          if (res.status === 200) { say(''); tell(u.username + ' approved as ' + r.name.toUpperCase()); load(); } else { ok.disabled = false; failed(res); }
+        setRole(u.username, roleBody(r.name, days)).then(function (res) {
+          if (res.status === 200) {
+            say(''); tell(u.username + ' approved as ' + r.name.toUpperCase() + (days ? ' for ' + spanText(days) : ''));
+            load();
+          } else { ok.disabled = false; failed(res); }
         }).catch(function () { ok.disabled = false; say('That didn’t save. Try again.'); });
       });
       acts.appendChild(ok);
@@ -618,22 +699,34 @@
     var save = el('button', 'btn primary'); save.type = 'button'; save.disabled = true;
     save.appendChild(el('span', null, 'Save'));
     var picked = u.role || '';
+    var now = Math.floor(Date.now() / 1000);
+    // An end still ahead can be kept as it is; an end that has passed has to be picked anew.
+    var keep = u.roleUntil && u.roleUntil > now ? u.roleUntil : null;
+    var firstDays = keep ? 'keep' : (u.roleUntil ? null : 0), days = firstDays;
+    function changed() { return picked !== (u.role || '') || (picked !== '' && days !== firstDays); }
+    function ready() { save.disabled = !changed() || (picked !== '' && days === null); span.hidden = picked === ''; }
     choices.forEach(function (ch) {
       var lab = el('label', 'opt');
       var input = el('input'); input.type = 'radio'; input.name = 'role-' + u.username; input.value = ch.value;
       input.checked = ch.value === picked;
-      input.addEventListener('change', function () { picked = input.value; save.disabled = picked === (u.role || ''); });
+      input.addEventListener('change', function () { picked = input.value; ready(); });
       lab.appendChild(input); lab.appendChild(tag(ch.value)); lab.appendChild(el('span', 'what', ch.what));
       fs.appendChild(lab);
     });
     box.appendChild(fs);
+    var span = spanPicker(firstDays, keep, function (d) { days = d; ready(); });
+    span.style.marginTop = '4px';
+    box.appendChild(span);
+    span.hidden = picked === '';
 
     var bar = el('div', 'edit-bar');
     save.addEventListener('click', function () {
       save.disabled = true;
-      setRole(u.username, picked || null).then(function (res) {
+      var send = days === 'keep' ? Math.max(1, Math.ceil((keep - Date.now() / 1000) / 86400)) : days;
+      setRole(u.username, roleBody(picked || null, picked ? send : 0)).then(function (res) {
         if (res.status === 200) {
-          say(''); tell(picked ? u.username + ' is ' + picked.toUpperCase() + ' now' : u.username + ' is back to waiting');
+          say(''); tell(picked ? u.username + ' is ' + picked.toUpperCase() + (days === 'keep' ? ' now' : days ? ' for ' + spanText(days) : ' for good')
+            : u.username + ' is back to waiting');
           closePanel(load);
         } else { save.disabled = false; failed(res); }
       }).catch(function () { save.disabled = false; say('That didn’t save. Try again.'); });
@@ -668,7 +761,9 @@
     name.title = 'Signed up ' + when(u.createdAt);
     c.appendChild(name);
     var meta = el('span', 'meta');
-    var roleCell = el('span'); roleCell.appendChild(tag(u.role)); meta.appendChild(roleCell);
+    var roleCell = el('span', 'role'); roleCell.appendChild(tag(u.role));
+    var end = endCell(u); if (end) roleCell.appendChild(end);
+    meta.appendChild(roleCell);
     meta.appendChild(timeCell(u.lastSignIn, u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in'));
     c.appendChild(meta);
     var edit = el('button', 'btn end'); edit.type = 'button';
