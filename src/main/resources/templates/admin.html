@@ -153,13 +153,13 @@
   .btn:not([disabled]):active { background: var(--head); border-color: var(--brand-ink); transition-duration: 40ms; }
   .btn.primary:not([disabled]):active { filter: brightness(.96); background: var(--brand); }
   .btn.danger.sure:active { background: var(--danger); }
-  @media (pointer: coarse) { .btn { height: 40px; } }
+  @media (pointer: coarse) { .btn { height: 44px; } }
 
   /* Tabs: plain words on one rule, the open one underlined in the rose. */
   .tabs { display: flex; gap: 4px; margin: 0 0 24px; border-bottom: 1px solid var(--line); }
   .tab {
     display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 var(--x); margin-bottom: -1px;
-    font-size: 15px; font-weight: 500; color: var(--soft); background: none; border: 0; border-bottom: 3px solid transparent;
+    font-size: 15px; font-weight: 500; line-height: 20px; color: var(--soft); background: none; border: 0; border-bottom: 3px solid transparent;
     cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 120ms ease, border-color 120ms ease;
   }
   .tab:first-child { padding-left: 0; }
@@ -245,7 +245,7 @@
   .lock { display: inline-flex; justify-content: center; color: var(--soft); }
   /* The edit button is a square pencil; the owner's lock sits centred in that same width, so all line up. */
   .lock, .cells > .btn.end { width: 36px; padding: 0; }
-  @media (pointer: coarse) { .lock, .cells > .btn.end { width: 40px; } }
+  @media (pointer: coarse) { .lock, .cells > .btn.end { width: 44px; } }
   .lock svg { width: 16px; height: 16px; }
 
   /* A role: small caps in a square outline, the same everywhere it appears. */
@@ -259,6 +259,24 @@
   /* Edit panel: opens under its row, the role choices first, then the account's other actions. */
   .edit { padding: 4px var(--x) var(--x); border-top: 1px dashed var(--line); background: color-mix(in srgb, var(--head) 40%, var(--card)); }
   .edit[hidden] { display: none; }
+  /* Opening and closing, the panel's height glides so the rows below move with it instead of jumping. */
+  .edit.sliding { overflow: hidden; }
+
+  /* Sign out: a rare action, so it sits at the end of the accounts, not in the header's corner. */
+  .leave { margin-top: 28px; }
+  .leave .btn { width: 100%; justify-content: flex-start; padding: 0 var(--x); }
+
+  /* What a change did, said once at the bottom for a moment. */
+  .toast {
+    position: fixed; z-index: 30; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 32px);
+    bottom: calc(env(safe-area-inset-bottom) + 64px);
+    display: flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: var(--r);
+    font-size: 14px; font-weight: 600; color: var(--page); background: var(--text);
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1);
+  }
+  .toast.on { opacity: 1; transform: none; }
+  .toast svg { width: 16px; height: 16px; flex: none; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 12px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
   .opt {
@@ -336,10 +354,6 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20a6 6 0 0 1 12 0"></path><path d="M19 8v6"></path><path d="M16 11h6"></path></svg>
       <span>Invite</span>
     </button>
-    <a class="btn" id="signout" th:href="${signOutUrl}" href="/logout" title="Sign out of every osmosis app on this device">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
-      <span>Sign out</span>
-    </a>
   </header>
 
   <p class="problem" role="alert" id="problem" hidden>
@@ -377,6 +391,12 @@
       <p class="empty" id="empty" hidden>No one else has an account yet</p>
     </div>
   </section>
+  <div class="leave">
+    <a class="btn" id="signout" th:href="${signOutUrl}" href="/logout" title="Sign out of every osmosis app on this device">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
+      <span>Sign out</span>
+    </a>
+  </div>
   </div>
 
   <div role="tabpanel" id="p-privileges" aria-labelledby="tab-privileges" hidden>
@@ -454,6 +474,33 @@
   function tag(role) {
     return role ? el('span', 'tag', role.toUpperCase()) : el('span', 'tag none', 'NO ROLE');
   }
+  // A change done: one short line at the bottom for a moment (read out too).
+  var toast = document.getElementById('toast'), toastTimer = null;
+  function tell(text) {
+    toast.replaceChildren(icon(CHECK), el('span', null, text));
+    toast.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('on'); }, 2600);
+  }
+  var still = matchMedia('(prefers-reduced-motion: reduce)');
+  // The edit panel's height glides open or shut (240 ms in, 200 ms out), so the rows under it move
+  // with it. Reduced motion: it simply appears and goes.
+  function slide(box, open, done) {
+    if (!box || still.matches || !box.animate) { if (done) done(); return; }
+    var h = box.scrollHeight, cs = getComputedStyle(box);
+    var full = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, opacity: 1 };
+    var shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', opacity: 0 };
+    box.classList.add('sliding');
+    var a = box.animate(open ? [shut, full] : [full, shut],
+      { duration: open ? 240 : 200, easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,1,1)', fill: open ? 'none' : 'forwards' });
+    a.onfinish = function () { if (open) box.classList.remove('sliding'); if (done) done(); };
+  }
+  var slideIn = null;   // whose panel was just opened, so draw() slides it in
+  function closePanel(then) {
+    var box = list.querySelector('.edit');
+    slide(box, false, function () { openUser = null; if (then) then(); else draw(); });
+  }
+
   function say(text) {
     problem.querySelector('span').textContent = text || '';
     problem.hidden = !text;
@@ -522,7 +569,11 @@
     twoStep(b, ask, function () {
       b.disabled = true;
       call('DELETE', '/api/users/' + encodeURIComponent(u.username)).then(function (res) {
-        if (res.status === 200 || res.status === 404) { say(''); if (openUser === u.username) openUser = null; load(); }
+        if (res.status === 200 || res.status === 404) {
+          say(''); tell(u.username + (u.role ? ' removed' : ' declined'));
+          if (openUser === u.username) openUser = null;
+          load();
+        }
         else { b.disabled = false; failed(res); }
       }).catch(function () { b.disabled = false; say('That didn’t save. Try again.'); });
     });
@@ -545,7 +596,7 @@
       ok.addEventListener('click', function () {
         ok.disabled = true;
         setRole(u.username, r.name).then(function (res) {
-          if (res.status === 200) { say(''); load(); } else { ok.disabled = false; failed(res); }
+          if (res.status === 200) { say(''); tell(u.username + ' approved as ' + r.name.toUpperCase()); load(); } else { ok.disabled = false; failed(res); }
         }).catch(function () { ok.disabled = false; say('That didn’t save. Try again.'); });
       });
       acts.appendChild(ok);
@@ -580,11 +631,14 @@
     save.addEventListener('click', function () {
       save.disabled = true;
       setRole(u.username, picked || null).then(function (res) {
-        if (res.status === 200) { say(''); openUser = null; load(); } else { save.disabled = false; failed(res); }
+        if (res.status === 200) {
+          say(''); tell(picked ? u.username + ' is ' + picked.toUpperCase() + ' now' : u.username + ' is back to waiting');
+          closePanel(load);
+        } else { save.disabled = false; failed(res); }
       }).catch(function () { save.disabled = false; say('That didn’t save. Try again.'); });
     });
     var cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
-    cancel.addEventListener('click', function () { openUser = null; draw(); });
+    cancel.addEventListener('click', function () { closePanel(); });
     bar.appendChild(save); bar.appendChild(cancel);
     bar.appendChild(el('span', 'gap'));
 
@@ -622,7 +676,10 @@
     var isOpen = openUser === u.username;
     edit.setAttribute('aria-expanded', String(isOpen));
     if (isOpen) edit.classList.add('open');
-    edit.addEventListener('click', function () { openUser = isOpen ? null : u.username; draw(); });
+    edit.addEventListener('click', function () {
+      if (isOpen) { closePanel(); return; }
+      openUser = u.username; slideIn = u.username; draw();
+    });
     c.appendChild(edit);
     li.appendChild(c);
     if (isOpen) li.appendChild(editPanel(u));
@@ -641,6 +698,8 @@
 
     while (ownerRow.nextSibling) list.removeChild(ownerRow.nextSibling);
     members.forEach(function (u) { list.appendChild(memberRow(u)); });
+    // A panel just opened glides in from its first frame (it is in the page now, so its height is known).
+    if (slideIn) { slideIn = null; slide(list.querySelector('.edit'), true); }
     document.getElementById('empty').hidden = data.users.length > 0;
     var count = document.getElementById('waiting-count');
     count.textContent = String(waiting.length);
@@ -777,6 +836,7 @@
 })();
 </script>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
 <script src="https://example.test/osmosis-badge.js"></script>
 <script src="https://example.test/osmosis-fit.js" defer></script>
