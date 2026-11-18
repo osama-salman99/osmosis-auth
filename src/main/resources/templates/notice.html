@@ -14,7 +14,7 @@
 <title th:text="${kind} == 'noaccess' ? 'No access' : (${kind} == 'ended' ? 'Access ended' : 'Waiting for approval')">Waiting for approval</title>
 <!-- Absolute: this page is also shown on other hosts (Coder, through /verify), where a relative
      address would ask that host, behind the same wall, for the files. -->
-<link rel="stylesheet" th:href="${assets} + 'brand.css'" href="/brand.css">
+<link rel="stylesheet" th:href="${assets} + 'brand.css?v=@OSMOSIS_VERSION@'" href="/brand.css?v=@OSMOSIS_VERSION@">
 <link rel="icon" type="image/svg+xml" th:href="${assets} + 'favicon.svg'" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" th:href="${assets} + 'favicon.png'" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" th:href="${assets} + 'apple-touch-icon.png'" href="/apple-touch-icon.png">

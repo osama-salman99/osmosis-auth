@@ -88,7 +88,10 @@ public class AdminController {
         return mv;
     }
 
-    /** The admin dashboard's own icons, colour, home-screen manifest and start-up screens, public like the login page's. */
+    /**
+     * The admin dashboard's own icons, colour, home-screen manifest and start-up screens, public like the login page's.
+     * The colour and the manifest take their cache headers from {@link CachePolicyConfig}, not from here.
+     */
     @GetMapping({"/favicon.svg", "/favicon.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png",
             "/icon-maskable-512.png", "/brand.css", "/manifest.json", "/startup-dark.png"})
     public ResponseEntity<Resource> icon(HttpServletRequest request) {
