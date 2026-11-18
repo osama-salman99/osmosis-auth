@@ -43,6 +43,14 @@ class HashUpgradeTest {
         }
     }
 
+    /** The folder holds a copy of the test login's settings; never leave it in /tmp. */
+    @org.junit.jupiter.api.AfterAll
+    static void removeFolder() throws IOException {
+        try (var files = Files.walk(DIR)) {
+            for (Path p : files.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
+        }
+    }
+
     @DynamicPropertySource
     static void login(DynamicPropertyRegistry r) throws IOException {
         TestLogin.register(r);
