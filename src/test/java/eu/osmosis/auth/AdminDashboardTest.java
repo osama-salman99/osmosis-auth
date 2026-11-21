@@ -172,6 +172,24 @@ class AdminDashboardTest {
     }
 
     @Test
+    void aPageOpenAcrossASignInPicksUpTheNewTokenFromItsRefresh() throws Exception {
+        // The page was opened with one cookie; the owner then signed in again (a new cookie), so the
+        // page's token no longer matches. Its next refresh hands it the token for the cookie it now sends.
+        String stale = tokenFor(owner);
+        Cookie again = new Cookie(SsoCookie.NAME,
+                SsoCookie.mint(TestLogin.SSO_KEY, TestLogin.USERNAME, Accounts.now() + SsoCookie.MAX_AGE_SECONDS - 60));
+        mvc.perform(setRole("waiter", "\"guest\"", again, stale))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("csrf"));
+        String body = mvc.perform(onAdmin(get("/api/users")).cookie(again)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Matcher m = Pattern.compile("\"csrf\":\"([0-9a-f]{64})\"").matcher(body);
+        assertTrue(m.find(), "the list carries the token for the cookie it was asked with");
+        assertEquals(tokenFor(again), m.group(1));
+        mvc.perform(setRole("waiter", "\"guest\"", again, m.group(1))).andExpect(status().isOk());
+        assertEquals("guest", store.find("waiter").orElseThrow().role());
+    }
+
+    @Test
     void aChangeFromAnywhereButThisPageIsRefused() throws Exception {
         String token = tokenFor(owner);
         MockHttpServletRequestBuilder[] attempts = {

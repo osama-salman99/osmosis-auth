@@ -586,12 +586,17 @@
   }
   var UNSAVED = 'No connection. That didn’t save.';
 
-  function call(method, path, body) {
+  function call(method, path, body, again) {
     var opts = { method: method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'Accept': 'application/json' } };
     if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     return fetch(path, opts).then(function (r) {
       if (r.status === 401) { location.reload(); throw new Error('signed out'); }
-      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        // The token went stale (signed in again since the page opened): a refresh brings the new one,
+        // then the same change goes once more.
+        if (r.status === 403 && j.error === 'csrf' && !again) return load().then(function () { return call(method, path, body, true); });
+        return { status: r.status, body: j };
+      });
     });
   }
   function failed(res) {
@@ -926,6 +931,7 @@
       .then(function (d) {
         if (!d) return;
         if (refreshSaid) say('');
+        if (d.csrf) csrf = d.csrf;
         roles = d.roles || [];
         data = d;
         if (busy()) return;

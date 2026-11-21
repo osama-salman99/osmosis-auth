@@ -152,6 +152,9 @@ public class AdminController {
         body.put("users", users);
         body.put("roles", roles);
         body.put("privileges", privileges);
+        // The token for the cookie this refresh came with: a page left open while the owner signed in
+        // again (a new cookie) takes it up and its next change still goes through.
+        body.put("csrf", csrfToken(cookie));
         return json(200, body);
     }
 
