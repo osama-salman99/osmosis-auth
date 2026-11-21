@@ -577,10 +577,14 @@
     slide(box, false, function () { openUser = null; if (then) then(); else draw(); });
   }
 
-  function say(text) {
+  // A line the list's own refresh put up (no connection, accounts down) goes again once a refresh works.
+  var refreshSaid = false;
+  function say(text, fromRefresh) {
     problem.querySelector('span').textContent = text || '';
     problem.hidden = !text;
+    refreshSaid = !!text && !!fromRefresh;
   }
+  var UNSAVED = 'No connection. That didn’t save.';
 
   function call(method, path, body) {
     var opts = { method: method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'Accept': 'application/json' } };
@@ -654,7 +658,7 @@
           load();
         }
         else { b.disabled = false; failed(res); }
-      }).catch(function () { b.disabled = false; say('That didn’t save. Try again.'); });
+      }).catch(function () { b.disabled = false; say(UNSAVED); });
     });
     return b;
   }
@@ -682,7 +686,7 @@
             say(''); tell(u.username + ' approved as ' + r.name.toUpperCase() + (days ? ' for ' + spanText(days) : ''));
             load();
           } else { ok.disabled = false; failed(res); }
-        }).catch(function () { ok.disabled = false; say('That didn’t save. Try again.'); });
+        }).catch(function () { ok.disabled = false; say(UNSAVED); });
       });
       acts.appendChild(ok);
     });
@@ -732,7 +736,7 @@
             : u.username + ' is back to waiting');
           closePanel(load);
         } else { save.disabled = false; failed(res); }
-      }).catch(function () { save.disabled = false; say('That didn’t save. Try again.'); });
+      }).catch(function () { save.disabled = false; say(UNSAVED); });
     });
     var cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
     cancel.addEventListener('click', function () { closePanel(); });
@@ -749,7 +753,7 @@
         say('');
         out.classList.add('done'); out.replaceChildren(icon(CHECK), el('span', null, 'Signed out'));
         setTimeout(function () { out.classList.remove('done'); out.replaceChildren(icon(DOOR), el('span', null, 'Sign out everywhere')); }, 1800);
-      }).catch(function () { out.disabled = false; say('That didn’t save. Try again.'); });
+      }).catch(function () { out.disabled = false; say(UNSAVED); });
     });
     bar.appendChild(out);
     bar.appendChild(deleteButton(u, 'Remove account', 'Remove ' + u.username + '?'));
@@ -916,22 +920,25 @@
     return fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) {
         if (r.status === 401 || r.status === 403) { location.reload(); return null; }
-        if (r.status !== 200) { say('Accounts are down for a moment. Try again shortly.'); return null; }
+        if (r.status !== 200) { say('Accounts are down for a moment. Trying again.', true); return null; }
         return r.json();
       })
       .then(function (d) {
         if (!d) return;
+        if (refreshSaid) say('');
         roles = d.roles || [];
         data = d;
         if (busy()) return;
         draw();
       })
-      .catch(function () { say('Can’t reach the server. Retrying.'); });
+      .catch(function () { say('No connection. Trying again.', true); });
   }
 
   load();
   setInterval(function () { if (!document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+  // The phone is back online: fetch at once instead of at the next half-minute tick.
+  window.addEventListener('online', function () { if (!document.hidden) load(); });
 })();
 </script>
 
