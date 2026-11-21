@@ -613,7 +613,10 @@
         timer = setTimeout(function () { btn.classList.remove('sure'); btn.replaceChildren.apply(btn, face); btn.style.minWidth = ''; }, 3500);
         return;
       }
+      // Back to its plain face before acting: a button left asking counts as "busy", and the list
+      // would then never redraw (the declined row stayed, and every later approve with it).
       clearTimeout(timer);
+      btn.classList.remove('sure'); btn.replaceChildren.apply(btn, face); btn.style.minWidth = '';
       act();
     });
   }
