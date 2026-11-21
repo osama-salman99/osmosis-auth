@@ -36,6 +36,15 @@ class LoginFormNameTest {
     private static final String FIELD = "id=\"u\" name=\"username\"";
 
     @Test
+    void anEmptyPasswordIsNeverSent() throws Exception {
+        // Go with the password left empty used to cost a wrong-password round, its pause and a slot
+        // of the sign-in limit; the phone now asks for it first.
+        mvc.perform(get("/"))
+                .andExpect(content().string(org.hamcrest.Matchers.matchesPattern(
+                        "(?s).*<input id=\"p\" name=\"password\"[^>]* required[ >=].*")));
+    }
+
+    @Test
     void aStrangerSeesNoName() throws Exception {
         mvc.perform(get("/"))
                 .andExpect(status().isOk())

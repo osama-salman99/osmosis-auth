@@ -445,7 +445,7 @@
 
     <label for="p">Password</label>
     <div class="pw">
-      <input id="p" name="password" type="password" autocomplete="current-password" enterkeyhint="go"
+      <input id="p" name="password" type="password" autocomplete="current-password" enterkeyhint="go" required
              th:autofocus="${username != null and !#strings.isEmpty(username)}">
       <button th:replace="~{login :: eye('p')}"></button>
     </div>
