@@ -579,7 +579,16 @@
 
   // A line the list's own refresh put up (no connection, accounts down) goes again once a refresh works.
   var refreshSaid = false;
+  // Signed out (the sign-in ended): say so and go to sign-in, and let no later line say "no connection".
+  var leaving = false;
+  function signedOut() {
+    if (leaving) return;
+    say('You’re signed out. Opening sign-in.');
+    leaving = true;
+    location.reload();
+  }
   function say(text, fromRefresh) {
+    if (leaving) return;
     problem.querySelector('span').textContent = text || '';
     problem.hidden = !text;
     refreshSaid = !!text && !!fromRefresh;
@@ -590,7 +599,7 @@
     var opts = { method: method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'Accept': 'application/json' } };
     if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     return fetch(path, opts).then(function (r) {
-      if (r.status === 401) { location.reload(); throw new Error('signed out'); }
+      if (r.status === 401) { signedOut(); throw new Error('signed out'); }
       return r.json().catch(function () { return {}; }).then(function (j) {
         // The token went stale (signed in again since the page opened): a refresh brings the new one,
         // then the same change goes once more.
@@ -924,7 +933,8 @@
   function load() {
     return fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) {
-        if (r.status === 401 || r.status === 403) { location.reload(); return null; }
+        if (r.status === 401) { signedOut(); return null; }
+        if (r.status === 403) { leaving = true; location.reload(); return null; }
         if (r.status !== 200) { say('Accounts are down for a moment. Trying again.', true); return null; }
         return r.json();
       })
