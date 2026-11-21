@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
+<style>html{background:#120E1A}@media (prefers-color-scheme: light){html{background:#F5F1FA}}</style>
+<!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
+<script src="https://example.test/osmosis-start.js?2"></script>
+<meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title th:text="${missing} ? 'Page not found' : 'Something went wrong'">Page not found</title>
+<!-- Absolute: this page is also shown on other hosts (Coder, through /verify), where a relative
+     address would ask that host, behind the same wall, for the files. -->
+<link rel="stylesheet" th:href="${assets} + 'brand.css?v=@OSMOSIS_VERSION@'" href="/brand.css?v=@OSMOSIS_VERSION@">
+<link rel="icon" type="image/svg+xml" th:href="${assets} + 'favicon.svg'" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" th:href="${assets} + 'favicon.png'" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" th:href="${assets} + 'apple-touch-icon.png'" href="/apple-touch-icon.png">
+<link rel="preload" th:href="${assets} + 'fonts/manrope-v23-latin.woff2'" href="/fonts/manrope-v23-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style th:inline="css">@font-face { font-family: 'Manrope'; src: url('[(${assets})]fonts/manrope-v23-latin.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }</style>
+<style th:replace="~{login :: glass-style}"></style>
+<style>
+  .big {
+    display: flex; align-items: center; gap: 12px;
+    margin: 16px 0 4px; font-size: 20px; font-weight: 800; letter-spacing: -.02em;
+  }
+  .big svg { width: 26px; height: 26px; flex: none; }
+  .big.wait svg { color: var(--amber); }
+  .big.stop svg { color: var(--ember); }
+  .sub { margin: 4px 0 0; font-size: 14px; font-weight: 300; color: var(--soft); }
+  .actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<div class="field" id="field" th:classappend="${broken} ? 'wait' : 'fail'"></div>
+
+<div class="wrap">
+  <header>
+    <h1 class="mark">osmosis</h1>
+  </header>
+
+  <section class="panel">
+    <span class="label"><span class="pip"></span><span th:text="${missing} ? 'Not found' : 'Error'">Not found</span></span>
+    <p class="big" th:classappend="${broken} ? 'wait' : 'stop'">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5"></path><path d="M12 16.2v.3"></path></svg>
+      <span th:text="${missing} ? 'This page doesn\'t exist' : (${broken} ? 'Something went wrong here' : 'That link didn\'t work')">This page doesn't exist</span>
+    </p>
+    <p class="sub" th:text="${broken} ? 'Try again in a moment.' : 'The link may be old or mistyped.'">The link may be old or mistyped.</p>
+    <div class="actions">
+      <a class="btn" th:href="${backUrl}" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
+        <span th:text="${backLabel}">Go to sign in</span>
+      </a>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <span class="where"></span>
+  <span>One VPS</span>
+</footer>
+
+<div id="osmosis-ver">@OSMOSIS_VERSION@</div>
+<script src="https://example.test/osmosis-badge.js"></script>
+<script src="https://example.test/osmosis-fit.js" defer></script>
+<script>
+  // iOS Safari only applies :active (the pressed look) once some touch listener exists.
+  document.addEventListener('touchstart', function () {}, { passive: true });
+</script>
+</body>
+</html>

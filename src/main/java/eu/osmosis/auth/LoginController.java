@@ -146,6 +146,14 @@ public class LoginController {
         return KnownDevice.userOf(ssoKey, userDevice, now);
     }
 
+    // The form posts to /login, so that address ends up in history, bookmarks and typed links;
+    // opened directly it shows the form, where it is going kept, instead of an error page.
+    @GetMapping("/login")
+    public String loginByAddress(@RequestParam(required = false) String next) {
+        String dest = site.checkedNext(next);
+        return "redirect:/" + (next == null ? "" : "?next=" + java.net.URLEncoder.encode(dest, java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     @PostMapping("/login")
     public String login(@RequestParam String username,
                         @RequestParam String password,
