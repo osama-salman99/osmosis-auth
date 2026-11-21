@@ -50,6 +50,11 @@
     </p>
     <p class="sub">Ask the owner for access.</p>
     <div class="actions">
+      <!-- Not a dead end: the apps this person can open are one tap away. -->
+      <a class="btn" th:href="${appsUrl}" href="https://example.test/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"></rect></svg>
+        <span>Open my apps</span>
+      </a>
       <a class="btn" th:href="${signOutUrl}" href="/logout">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
         <span>Sign out</span>

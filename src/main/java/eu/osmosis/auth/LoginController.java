@@ -391,6 +391,7 @@ public class LoginController {
             mv.addObject("kind", "noaccess");
             mv.addObject("app", Site.appName(required));
             mv.addObject("signOutUrl", site.logoutUrl(page));
+            mv.addObject("appsUrl", site.checkedNext(null));
             mv.addObject("assets", site.loginUrl());
             return mv;
         }
@@ -402,6 +403,7 @@ public class LoginController {
         model.addAttribute("kind", "noaccess");
         model.addAttribute("app", Site.appName(required));
         model.addAttribute("signOutUrl", site.logoutUrl(dest));
+        model.addAttribute("appsUrl", site.checkedNext(null));
     }
 
     /** {@link #safeNext(String, String, String)} for this fleet's own domain. */

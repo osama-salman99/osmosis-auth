@@ -110,6 +110,7 @@ class UserSignInTest {
                     .andExpect(status().isForbidden())
                     .andExpect(content().string(Matchers.containsString("No access to <span>" + c[1] + "</span>")))
                     .andExpect(content().string(Matchers.containsString("Ask the owner for access.")))
+                    .andExpect(content().string(Matchers.containsString("href=\"https://example.test/\"")))
                     .andExpect(content().string(Matchers.containsString("https://auth.example.test/logout?next=")))
                     .andReturn();
             assertNull(Accounts.ssoSet(r), "no cookie for " + c[0]);

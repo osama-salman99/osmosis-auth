@@ -72,7 +72,9 @@ class VerifyPrivilegeTest {
                 .andExpect(status().isForbidden())
                 .andExpect(content().string(Matchers.containsString("No access to <span>Coder</span>")))
                 .andExpect(content().string(Matchers.containsString(
-                        "https://auth.example.test/logout?next=https%3A%2F%2Fcoder.example.test%2Fworkspaces")));
+                        "https://auth.example.test/logout?next=https%3A%2F%2Fcoder.example.test%2Fworkspaces")))
+                // Not a dead end: the apps this person can open are one tap away.
+                .andExpect(content().string(Matchers.containsString("href=\"https://example.test/\"")));
         mvc.perform(coder(Accounts.user("guestie")).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
                 .andExpect(header().string("Cache-Control", "no-store"))
