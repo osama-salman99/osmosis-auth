@@ -477,6 +477,17 @@
   });
 })();
 </script>
+<!-- Shown in answer to a sent form: the address becomes the form's own, so a reload (or coming back to
+     the app) asks for the page again instead of sending the password once more. -->
+<script th:fragment="no-resend" th:inline="javascript">
+  (function () {
+    var p = location.pathname;
+    if (p !== '/login' && p !== '/signup') return;
+    // A notice (waiting, no access) comes back as the sign-in form; a refused form as itself, empty.
+    var next = /*[[${next}]]*/ '', notice = /*[[${kind != null}]]*/ false;
+    history.replaceState(history.state, '', (p === '/signup' && !notice ? '/signup' : '/') + (next ? '?next=' + encodeURIComponent(next) : ''));
+  })();
+</script>
 <script th:fragment="form-script">
 /* Show or hide a password, and hold the form while it is on its way. */
 (function () {

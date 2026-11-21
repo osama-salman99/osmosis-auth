@@ -121,6 +121,8 @@ class SignupTest {
         MvcResult r = mvc.perform(signup("192.0.2.1", "Alice.B", "s3cret-enough", "s3cret-enough"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Waiting for the owner")))
+                // A reload asks for the sign-in page instead of sending the form (and password) again.
+                .andExpect(content().string(Matchers.containsString("history.replaceState(history.state, '', ")))
                 .andReturn();
         assertTrue(r.getResponse().getHeaders("Set-Cookie").isEmpty(), "no cookie of any kind");
 
