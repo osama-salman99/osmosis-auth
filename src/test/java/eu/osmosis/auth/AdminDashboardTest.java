@@ -108,6 +108,20 @@ class AdminDashboardTest {
         mvc.perform(onAdmin(get("/api/users"))).andExpect(status().isUnauthorized());
     }
 
+    /** What a signed-out visitor gets is never kept by anyone, or a phone could open the stale redirect again. */
+    @Test
+    void theSignInRedirectAndRefusalsAreNeverStored() throws Exception {
+        mvc.perform(onAdmin(get("/")).accept(MediaType.TEXT_HTML, MediaType.ALL))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        mvc.perform(onAdmin(get("/api/users")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        mvc.perform(onAdmin(get("/api/users")).cookie(Accounts.user("guestie")))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Cache-Control", "no-store"));
+    }
+
     @Test
     void anyoneButTheOwnerIsToldNoAccess() throws Exception {
         for (String who : new String[] {"guestie", "waiter"}) {
@@ -128,7 +142,8 @@ class AdminDashboardTest {
                 .andExpect(content().string(Matchers.containsString("Waiting for approval")))
                 // Framed by the launcher only (it opens every app inside itself on the phone), by no other site.
                 .andExpect(header().string("Content-Security-Policy", "frame-ancestors 'self' https://example.test"))
-                .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
+                // Kept by the phone only and checked with the server each time, so coming back restores it as left.
+                .andExpect(header().string("Cache-Control", "private, no-cache"));
         assertEquals(64, tokenFor(owner).length());
     }
 

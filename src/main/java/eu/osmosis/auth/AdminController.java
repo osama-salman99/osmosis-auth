@@ -275,7 +275,10 @@ public class AdminController {
     }
 
     private static void guard(HttpServletResponse response) {
-        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        // The owner's page: checked with the server before every reuse, and kept by the phone only, never by
+        // Cloudflare. Not no-store, which bars the back/forward cache, so coming back to Admin reloaded it from
+        // blank. Everything a signed-out visitor or anyone else gets (the sign-in redirect, 401, 403) stays no-store.
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-cache");
         // Only the launcher (example.test) may show the admin page inside itself: on the phone it opens every app
         // in a frame, as iOS would otherwise show the link in its in-app browser. No other site may frame it.
         response.setHeader("Content-Security-Policy", "frame-ancestors 'self' https://example.test");
