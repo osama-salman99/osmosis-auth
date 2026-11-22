@@ -6,6 +6,9 @@
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
 <style>html{background:#120E1A}@media (prefers-color-scheme: light){html{background:#F5F1FA}}</style>
+<!-- Nothing on this page waits for data: it is whole once it is read, so the opening starts then instead of
+     after 120 ms of quiet. -->
+<script>window.osmosisStartHold = Promise.resolve();</script>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <script src="https://example.test/osmosis-start.js?2"></script>
 <meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
