@@ -601,6 +601,7 @@
   // Signed out (the sign-in ended): say so and go to sign-in, and let no later line say "no connection".
   var leaving = false;
   function signedOut() {
+    forgetKept();
     if (leaving) return;
     say('You’re signed out. Opening sign-in.');
     leaving = true;
@@ -1036,6 +1037,31 @@
     retryIn = Math.min(30000, retryIn ? retryIn * 2 : 1000);
     retryTimer = setTimeout(function () { if (!document.hidden) load(); }, retryIn);
   }
+  // The list as last seen, kept on the phone (home-screen app only), so a reopen draws it at once and the opening
+  // starts without waiting a round trip for the same rows. Kept without the form token, which is per sign-in.
+  var KEPT = 'users', KEPT_FOR = 7 * 864e5;
+  var keptDrawn = null;   // the kept text now on screen, until the first real answer arrives
+  function keptText(d) {
+    var c = {};
+    Object.keys(d).forEach(function (k) { if (k !== 'csrf') c[k] = d[k]; });
+    return JSON.stringify(c);
+  }
+  function forgetKept() { try { if (window.osmosisSnap) window.osmosisSnap.forget(); } catch (e) { /* nothing kept */ } }
+  function drawKept() {
+    var S = window.osmosisSnap;
+    var t = S && S.get(KEPT, KEPT_FOR);
+    if (!t) return;
+    try {
+      var d = JSON.parse(t);
+      if (!d || !Array.isArray(d.users)) return;
+      roles = d.roles || [];
+      data = d;
+      draw();
+      keptDrawn = t;
+      S.drawn();
+      opened();
+    } catch (e) { /* a broken copy: wait for the answer as before */ }
+  }
   function load() {
     // The first time, the answer to the call started at the top of the page; if that one failed, ask again.
     var early = window.__boot;
@@ -1044,7 +1070,7 @@
     return asked
       .then(function (r) {
         if (r.status === 401) { signedOut(); return null; }
-        if (r.status === 403) { leaving = true; location.reload(); return null; }
+        if (r.status === 403) { forgetKept(); leaving = true; location.reload(); return null; }
         if (r.status !== 200) { say('Accounts are down. Trying again.', true); retryLater(); return null; }
         return r.json();
       })
@@ -1053,20 +1079,30 @@
         retryIn = 0; clearTimeout(retryTimer);
         if (refreshSaid) say('');
         if (d.csrf) csrf = d.csrf;
+        var text = keptText(d);
+        if (window.osmosisSnap) window.osmosisSnap.keep(KEPT, text);
+        var was = keptDrawn;
+        keptDrawn = null;
         roles = d.roles || [];
         data = d;
+        if (was === text) return;   // the kept list was right: nothing moves
         if (busy()) return;
+        // The kept list is on screen: swap in the changes once the opening has settled, never mid-move.
+        if (was !== null && window.osmosisStartDone) return window.osmosisStartDone.then(function () { if (!busy()) draw(); });
         draw();
       })
       .catch(function () { say('No connection. Trying again.', true); retryLater(); })
       .then(opened, opened);
   }
 
+  drawKept();
   load();
   setInterval(function () { if (!document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
   // The phone is back online: fetch at once instead of at the next half-minute tick.
   window.addEventListener('online', function () { if (!document.hidden) load(); });
+  // Back to the page from the phone's back/forward memory: the rows are as left, then brought up to date in place.
+  window.addEventListener('pageshow', function (e) { if (e.persisted && !document.hidden) load(); });
 })();
 </script>
 
