@@ -413,31 +413,31 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path>
       </svg>
-      <span>That username and password don't match. Try again.</span>
+      <span>Wrong username or password.</span>
     </p>
     <p class="note wait" role="alert" th:if="${throttled}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
       </svg>
-      <span>Too many attempts. Wait a few minutes, then sign in again.</span>
+      <span>Too many tries. Wait a few minutes.</span>
     </p>
     <p class="note wait" role="alert" th:if="${accountPaused}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
       </svg>
-      <span>Too many wrong passwords lately. Sign in from a device you've used before, or try again in an hour.</span>
+      <span>Locked for an hour on new devices.</span>
     </p>
     <p class="note wait" role="alert" th:if="${busy}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
       </svg>
-      <span>Busy for a moment. Try again in a few seconds.</span>
+      <span>Busy for a moment. Try again.</span>
     </p>
     <p class="note wait" role="alert" th:if="${unavailable}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
       </svg>
-      <span>Accounts are down for a moment. Try again shortly.</span>
+      <span>Accounts are down. Try again shortly.</span>
     </p>
 
     <input type="hidden" name="next" th:value="${next}">

@@ -71,7 +71,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
       <span th:text="${kind} == 'ended' ? 'Your access has ended' : 'Waiting for the owner\'s approval'">Waiting for the owner's approval</span>
     </p>
-    <p class="sub" th:text="${kind} == 'ended' ? 'The owner let you in for a while. Ask them to let you in again.' : 'Sign in again once you\'re let in.'">Sign in again once you're let in.</p>
+    <p class="sub" th:text="${kind} == 'ended' ? 'Ask the owner to let you in again.' : 'Sign in again once you\'re let in.'">Sign in again once you're let in.</p>
     <div class="actions">
       <a class="btn" th:href="${assets} + '?next=' + ${#uris.escapeQueryParam(next ?: '')}" href="/">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
