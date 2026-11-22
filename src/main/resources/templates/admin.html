@@ -6,6 +6,10 @@
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
 <style>html{background:#1E0F14}@media (prefers-color-scheme: light){html{background:#FCF6F7}}</style>
+<!-- The accounts are asked for first, while the opening script and the stylesheet are still on their way; the page's
+     script below takes this answer (same options as its own call). The opening waits for the list to be drawn
+     (window.__drawn), so it springs in with every row in place instead of 120 ms after the page goes quiet. -->
+<script>try { window.__boot = fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }); window.__boot.catch(function () {}); window.osmosisStartHold = new Promise(function (r) { window.__drawn = r; }); } catch (e) {}</script>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <script src="https://example.test/osmosis-start.js?2"></script>
 <script>
@@ -930,8 +934,17 @@
     return openUser !== null || !!document.querySelector('.wrap .sure');
   }
 
+  // The opening (osmosis-start.js) is held until the first answer is drawn, or has failed.
+  function opened() { if (window.__drawn) { window.__drawn(); window.__drawn = null; } }
+  function fetchUsers() {
+    return fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+  }
   function load() {
-    return fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+    // The first time, the answer to the call started at the top of the page; if that one failed, ask again.
+    var early = window.__boot;
+    window.__boot = null;
+    var asked = early && typeof early.then === 'function' ? early.catch(fetchUsers) : fetchUsers();
+    return asked
       .then(function (r) {
         if (r.status === 401) { signedOut(); return null; }
         if (r.status === 403) { leaving = true; location.reload(); return null; }
@@ -947,7 +960,8 @@
         if (busy()) return;
         draw();
       })
-      .catch(function () { say('No connection. Trying again.', true); });
+      .catch(function () { say('No connection. Trying again.', true); })
+      .then(opened, opened);
   }
 
   load();
