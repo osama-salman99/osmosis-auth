@@ -327,13 +327,21 @@
   .empty { margin: 0; padding: 18px var(--x); color: var(--soft); font-size: 14px; border-top: 1px solid var(--line-soft); }
   .empty[hidden] { display: none; }
 
+  /* A problem (no connection, a change that didn't save) sits over the bottom of the screen, where the thumb is,
+     and stays until it is over. It never pushes the list down: it once shoved every row 62 points under the finger. */
   .problem {
+    position: fixed; z-index: 31; left: 0; right: 0; width: calc(100% - 32px); max-width: 560px; margin: 0 auto;
+    bottom: calc(env(safe-area-inset-bottom) + 64px);
     display: flex; align-items: center; gap: 10px;
-    margin: 0 0 20px; padding: 10px var(--x); border-radius: var(--r);
+    padding: 12px var(--x); border-radius: var(--r);
     font-size: 14px; font-weight: 500; color: var(--danger);
-    border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line)); background: var(--card);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); background: var(--card);
+    opacity: 0; transform: translateY(8px); visibility: hidden;
+    transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1), visibility 0s linear 220ms;
   }
-  .problem[hidden] { display: none; }
+  .problem.on { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
+  /* Room under the last row, so the line never covers it. */
+  body.trouble .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
   .problem svg { width: 18px; height: 18px; flex: none; }
 
   /* Phones: no header band; each row is the name with its role and time under it, the button on the right. */
@@ -388,7 +396,7 @@
     </button>
   </header>
 
-  <p class="problem" role="alert" id="problem" hidden>
+  <p class="problem" role="alert" id="problem">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5"></path><path d="M12 16.2v.1"></path></svg>
     <span></span>
   </p>
@@ -600,8 +608,10 @@
   }
   function say(text, fromRefresh) {
     if (leaving) return;
-    problem.querySelector('span').textContent = text || '';
-    problem.hidden = !text;
+    if (text) problem.querySelector('span').textContent = text;
+    problem.classList.toggle('on', !!text);
+    document.body.classList.toggle('trouble', !!text);
+    if (text) toast.classList.remove('on');
     refreshSaid = !!text && !!fromRefresh;
   }
   var UNSAVED = 'No connection. That didn’t save.';
@@ -1018,6 +1028,14 @@
   function fetchUsers() {
     return fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
   }
+  // No connection, or accounts not answering: ask again by itself after 1 s, then 2, 4… up to every 30 s, while the
+  // page is on screen. The line says "Trying again", so it does.
+  var retryIn = 0, retryTimer = null;
+  function retryLater() {
+    clearTimeout(retryTimer);
+    retryIn = Math.min(30000, retryIn ? retryIn * 2 : 1000);
+    retryTimer = setTimeout(function () { if (!document.hidden) load(); }, retryIn);
+  }
   function load() {
     // The first time, the answer to the call started at the top of the page; if that one failed, ask again.
     var early = window.__boot;
@@ -1027,11 +1045,12 @@
       .then(function (r) {
         if (r.status === 401) { signedOut(); return null; }
         if (r.status === 403) { leaving = true; location.reload(); return null; }
-        if (r.status !== 200) { say('Accounts are down for a moment. Trying again.', true); return null; }
+        if (r.status !== 200) { say('Accounts are down. Trying again.', true); retryLater(); return null; }
         return r.json();
       })
       .then(function (d) {
         if (!d) return;
+        retryIn = 0; clearTimeout(retryTimer);
         if (refreshSaid) say('');
         if (d.csrf) csrf = d.csrf;
         roles = d.roles || [];
@@ -1039,7 +1058,7 @@
         if (busy()) return;
         draw();
       })
-      .catch(function () { say('No connection. Trying again.', true); })
+      .catch(function () { say('No connection. Trying again.', true); retryLater(); })
       .then(opened, opened);
   }
 
