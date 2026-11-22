@@ -1099,15 +1099,23 @@
       .catch(function () { say('No connection. Trying again.', true); retryLater(); })
       .then(opened, opened);
   }
+  // The page's own refreshes (back on screen, back online, every half minute): one at a time. Coming back from the
+  // phone's back/forward memory fires two of them at once, and the second redrew every row 80 ms after the first.
+  var refreshing = null;
+  function refresh() {
+    if (document.hidden || refreshing) return;
+    refreshing = load().then(done, done);
+    function done() { refreshing = null; }
+  }
 
   drawKept();
   load();
-  setInterval(function () { if (!document.hidden) load(); }, 30000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+  setInterval(refresh, 30000);
+  document.addEventListener('visibilitychange', refresh);
   // The phone is back online: fetch at once instead of at the next half-minute tick.
-  window.addEventListener('online', function () { if (!document.hidden) load(); });
+  window.addEventListener('online', refresh);
   // Back to the page from the phone's back/forward memory: the rows are as left, then brought up to date in place.
-  window.addEventListener('pageshow', function (e) { if (e.persisted && !document.hidden) load(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) refresh(); });
 })();
 </script>
 
