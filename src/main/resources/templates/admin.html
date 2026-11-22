@@ -224,8 +224,10 @@
   section[hidden] { display: none; }
   h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 20px; }
   .waiting h2 { color: var(--wait); }
-  /* The tab already says Accounts; the heading is only needed to tell the two tables apart when someone waits. */
+  /* The tab already says Accounts; the heading is only needed to tell the two tables apart when someone waits.
+     Without it the table takes the heading's place, the same distance under the tabs. */
   .waiting[hidden] + section > h2 { display: none; }
+  .waiting[hidden] + section { margin-top: 0; }
 
   /* The table. Header and rows share one column template, so every value sits under its heading. */
   .table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
@@ -564,9 +566,14 @@
   }
   var still = matchMedia('(prefers-reduced-motion: reduce)');
   // The edit panel's height glides open or shut (240 ms in, 200 ms out), so the rows under it move
-  // with it. Reduced motion: it simply appears and goes.
+  // with it. Reduced motion: it fades in and out instead.
   function slide(box, open, done) {
-    if (!box || still.matches || !box.animate) { if (done) done(); return; }
+    if (!box || !box.animate) { if (done) done(); return; }
+    if (still.matches) {
+      var f = box.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: 160, easing: 'ease', fill: open ? 'none' : 'forwards' });
+      f.onfinish = function () { if (done) done(); };
+      return;
+    }
     var h = box.scrollHeight, cs = getComputedStyle(box);
     var full = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, opacity: 1 };
     var shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', opacity: 0 };
@@ -684,6 +691,7 @@
   // Someone who signed up and can't open anything yet: approve with a role in one press, or decline.
   function waitingRow(u) {
     var li = el('li', 'row');
+    li.dataset.user = u.username;
     var c = el('div', 'cols cells');
     c.appendChild(el('span', 'name', u.username));
     var meta = el('span', 'meta');
@@ -781,6 +789,7 @@
 
   function memberRow(u) {
     var li = el('li', 'row');
+    li.dataset.user = u.username;
     var c = el('div', 'cols cells');
     var name = el('span', 'name', u.username);
     name.title = 'Signed up ' + when(u.createdAt);
@@ -807,20 +816,90 @@
     return li;
   }
 
+  // Rows that leave the list (approved, declined, removed, or changed elsewhere) fold shut before the list is
+  // redrawn, and rows that arrive unfold, so the rows around them glide instead of jumping. When the last person
+  // waiting goes, the whole "Waiting" block folds away, with the Accounts heading it no longer needs.
+  var waitBox = document.getElementById('waiting');
+  var accountsBox = waitBox.nextElementSibling, accountsHead = accountsBox.querySelector('h2');
+  function fold(parts, open, done) {
+    var left = parts.length;
+    if (!left || !document.body.animate) { if (done) done(); return; }
+    // Reduced motion: nothing moves; what goes fades out, what comes fades in.
+    if (still.matches) {
+      parts.forEach(function (p) {
+        var a = p.margin ? { onfinish: null } : p.el.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }],
+          { duration: 160, easing: 'ease', fill: open ? 'none' : 'forwards' });
+        if (p.margin) { if (--left === 0 && done) done(); return; }
+        a.onfinish = function () { if (--left === 0 && done) done(); };
+      });
+      return;
+    }
+    parts.forEach(function (p) {
+      var el = p.el, cs = getComputedStyle(el);
+      var full = { opacity: 1 }, shut = { opacity: 0 };
+      if (p.margin) { full.marginTop = cs.marginTop; shut.marginTop = '0px'; }
+      else {
+        full.height = el.offsetHeight + 'px'; shut.height = '0px';
+        full.marginBottom = cs.marginBottom; shut.marginBottom = '0px';
+        full.borderTopWidth = cs.borderTopWidth; shut.borderTopWidth = '0px';
+        el.style.overflow = 'hidden';
+      }
+      if (p.margin) { delete full.opacity; delete shut.opacity; }
+      var a = el.animate(open ? [shut, full] : [full, shut],
+        { duration: open ? 240 : 200, easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,1,1)', fill: open ? 'none' : 'forwards' });
+      a.onfinish = function () {
+        if (open) el.style.overflow = '';
+        if (--left === 0 && done) done();
+      };
+    });
+  }
+  function unfold(parts) { fold(parts, true); }
+  // After a fold the block is drawn afresh: drop what the fold left on it.
+  function unpin(el) { el.getAnimations().forEach(function (a) { a.cancel(); }); el.style.overflow = ''; }
+  var shown = null;   // who was on screen after the last draw, so the next one knows who came and who went
+  var folding = false;
+
   var data = null;
-  function draw() {
-    if (!data) return;
+  function draw(folded) {
+    if (!data || folding) return;
     var waiting = data.users.filter(function (u) { return !u.role; });
     var members = data.users.filter(function (u) { return u.role; });
     if (openUser && !members.some(function (u) { return u.username === openUser; })) openUser = null;
+    var wNames = waiting.map(function (u) { return u.username; }), mNames = members.map(function (u) { return u.username; });
 
+    if (shown && !folded) {
+      var going = [];
+      var blockGoes = !waitBox.hidden && waiting.length === 0;
+      if (blockGoes) going.push({ el: waitBox }, { el: accountsHead }, { el: accountsBox, margin: true });
+      else waitList.querySelectorAll(':scope > li').forEach(function (li) { if (wNames.indexOf(li.dataset.user) < 0) going.push({ el: li }); });
+      list.querySelectorAll(':scope > li[data-user]').forEach(function (li) { if (mNames.indexOf(li.dataset.user) < 0) going.push({ el: li }); });
+      if (going.length) {
+        folding = true;
+        fold(going, false, function () {
+          folding = false;
+          draw(true);
+          going.forEach(function (p) { unpin(p.el); });
+        });
+        return;
+      }
+    }
+
+    var blockComes = !!shown && waitBox.hidden && waiting.length > 0;
     waitList.replaceChildren.apply(waitList, waiting.map(waitingRow));
-    document.getElementById('waiting').hidden = waiting.length === 0;
+    waitBox.hidden = waiting.length === 0;
 
     while (ownerRow.nextSibling) list.removeChild(ownerRow.nextSibling);
     members.forEach(function (u) { list.appendChild(memberRow(u)); });
     // A panel just opened glides in from its first frame (it is in the page now, so its height is known).
     if (slideIn) { slideIn = null; slide(list.querySelector('.edit'), true); }
+    if (shown) {
+      var coming = [];
+      if (blockComes) coming.push({ el: waitBox }, { el: accountsHead }, { el: accountsBox, margin: true });
+      else waitList.querySelectorAll(':scope > li').forEach(function (li) { if (shown.w.indexOf(li.dataset.user) < 0) coming.push({ el: li }); });
+      list.querySelectorAll(':scope > li[data-user]').forEach(function (li) { if (shown.m.indexOf(li.dataset.user) < 0) coming.push({ el: li }); });
+      unfold(coming);
+    }
+    shown = { w: wNames, m: mNames };
     document.getElementById('empty').hidden = data.users.length > 0;
     var count = document.getElementById('waiting-count');
     count.textContent = String(waiting.length);
