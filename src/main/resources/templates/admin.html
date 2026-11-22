@@ -502,8 +502,13 @@
     if (d < 86400 * 365) return Math.floor(d / (86400 * 7)) + 'w ago';
     return Math.floor(d / (86400 * 365)) + 'y ago';
   }
+  // Written out by hand: the phone's first date formatting call costs 13-20 ms, on the first screen of every open.
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function dayMonth(sec) { var d = new Date(sec * 1000); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
   function when(sec) {
-    return new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    var d = new Date(sec * 1000);
+    return dayMonth(sec) + ' ' + d.getFullYear() + ', ' + two(d.getHours()) + ':' + two(d.getMinutes());
   }
   function timeCell(sec, title) {
     var t = el('span', 'when');
@@ -545,7 +550,7 @@
     fs.appendChild(el('legend', null, 'For how long'));
     var row = el('div', 'seg'), name = 'span-' + (++segN);
     // Keeping the end it has: just its date, so five choices still fit a phone's width.
-    var opts = keepUntil ? [{ days: 'keep', text: new Date(keepUntil * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), title: 'Keep: until ' + when(keepUntil) }].concat(SPANS) : SPANS;
+    var opts = keepUntil ? [{ days: 'keep', text: dayMonth(keepUntil), title: 'Keep: until ' + when(keepUntil) }].concat(SPANS) : SPANS;
     opts.forEach(function (o) {
       var lab = el('label'), input = el('input');
       input.type = 'radio'; input.name = name; input.value = String(o.days); input.checked = o.days === current;
