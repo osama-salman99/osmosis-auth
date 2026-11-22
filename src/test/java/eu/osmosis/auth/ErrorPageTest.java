@@ -48,6 +48,7 @@ class ErrorPageTest {
         assertTrue(r.body().contains("This page doesn&#39;t exist"), r.body());
         assertTrue(r.body().contains("href=\"https://auth.example.test/\""), "a way back to sign in");
         assertTrue(r.body().contains("id=\"osmosis-ver\""), "the version badge");
+        assertEquals("no-store", r.headers().firstValue("Cache-Control").orElse(""), "an error page is never kept");
     }
 
     @Test
@@ -62,6 +63,7 @@ class ErrorPageTest {
     void theSignInAddressOpenedDirectlyShowsTheForm() throws Exception {
         HttpResponse<String> r = page("auth.example.test", "/login?next=https%3A%2F%2Fcart.example.test%2F");
         assertEquals(302, r.statusCode());
+        assertEquals("no-store", r.headers().firstValue("Cache-Control").orElse(""));
         assertEquals("https://auth.example.test/?next=https%3A%2F%2Fcart.example.test%2F",
                 r.headers().firstValue("Location").orElse(""));
     }

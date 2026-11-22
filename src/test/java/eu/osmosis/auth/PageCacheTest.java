@@ -2,6 +2,7 @@ package eu.osmosis.auth;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -60,6 +61,25 @@ class PageCacheTest {
         // The other icons are left as they were.
         mvc.perform(AdminDashboardTest.onAdmin(get("/apple-touch-icon.png"))).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("public")));
+    }
+
+    /** The sign-in and sign-up pages, and a refused sign-in, are never kept: each carries a one-time form. */
+    @Test
+    void theSignInPagesAreNeverKept() throws Exception {
+        for (String page : new String[] {"/", "/signup"}) {
+            mvc.perform(AdminDashboardTest.onAuth(get(page))).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-store"));
+        }
+        mvc.perform(AdminDashboardTest.onAuth(get("/login"))).andExpect(status().isFound())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        mvc.perform(AdminDashboardTest.onAuth(post("/login")).param("username", "tester").param("password", "wrong")
+                        .header("Origin", "https://auth.example.test"))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        // Answers that choose their own keep it.
+        mvc.perform(AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.owner())).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "private, no-cache"));
+        mvc.perform(AdminDashboardTest.onAuth(get("/brand.css?v=v9"))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", KEEP));
     }
 
     /**

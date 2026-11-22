@@ -120,6 +120,9 @@ class AdminDashboardTest {
         mvc.perform(onAdmin(get("/api/users")).cookie(Accounts.user("guestie")))
                 .andExpect(status().isForbidden())
                 .andExpect(header().string("Cache-Control", "no-store"));
+        mvc.perform(onAdmin(get("/")).accept(MediaType.TEXT_HTML, MediaType.ALL).cookie(Accounts.user("guestie")))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Cache-Control", "no-store"));
     }
 
     @Test
