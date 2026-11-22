@@ -26,7 +26,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * static file extension otherwise picks up Cloudflare's four-hour cache, at the edge and on the phone, which is
  * how a release could go unseen for hours.
  *
- * <p>The pages themselves, the icons and everything else keep the headers their own handlers give them.
+ * <p>The logo ({@code favicon.svg}) is asked for the same way by every page of this service ({@code ?v=v120}) and kept
+ * for a year. The launcher (example.test) shows Admin's logo as its tile on every open and links it without a
+ * release ({@code https://admin.example.test/favicon.svg}), so that address is used from the phone's copy at once
+ * and checked again in the background ({@code stale-while-revalidate}), instead of fetched anew every few hours.
+ *
+ * <p>The pages themselves, the other icons and everything else keep the headers their own handlers give them.
  *
  * <p>The filter runs before the controllers and holds its header against later writes, so the admin host's
  * icon handler and the static file handler cannot talk it out of it.
@@ -34,14 +39,20 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Configuration
 class CachePolicyConfig {
 
-    /** The pages' own stylesheet, which they ask for with the release in the address. */
-    private static final Set<String> VERSIONED = Set.of("/brand.css");
+    /** The pages' own stylesheet and logo, which they ask for with the release in the address. */
+    private static final Set<String> VERSIONED = Set.of("/brand.css", "/favicon.svg");
 
     /** Files that change with a release but are asked for at a fixed address: never stored. */
     private static final Set<String> UNSTORED = Set.of("/brand.css", "/manifest.json");
 
+    /** Files asked for at a fixed address by someone else (the launcher's tiles): shown from the phone's copy at once. */
+    private static final Set<String> REFRESHED = Set.of("/favicon.svg");
+
     /** Kept by the phone for a year, as the address changes with every release. */
     static final String KEEP = "private, max-age=31536000, immutable";
+
+    /** Used from the phone's copy at once and checked again in the background, for up to 30 days. */
+    static final String REFRESH = "private, max-age=0, stale-while-revalidate=2592000";
 
     /** Not kept anywhere: the same header the rest of the fleet's apps send for their files. */
     static final String NO_STORE = "no-cache, no-store, max-age=0, must-revalidate";
@@ -68,20 +79,25 @@ class CachePolicyConfig {
             String path = request.getRequestURI();
             String release = request.getParameter("v");
             boolean versioned = read && VERSIONED.contains(path) && release != null && !release.isBlank();
-            if (!read || !(versioned || UNSTORED.contains(path))) {
+            String policy = !read ? null
+                    : versioned ? KEEP
+                    : UNSTORED.contains(path) ? NO_STORE
+                    : REFRESHED.contains(path) ? REFRESH
+                    : null;
+            if (policy == null) {
                 chain.doFilter(request, response);
                 return;
             }
-            response.setHeader(HttpHeaders.CACHE_CONTROL, versioned ? KEEP : NO_STORE);
-            chain.doFilter(request, new PinnedCacheHeaders(response, versioned));
+            response.setHeader(HttpHeaders.CACHE_CONTROL, policy);
+            chain.doFilter(request, new PinnedCacheHeaders(response, policy != NO_STORE));
         }
     }
 
     /**
      * A response that has already decided how it may be cached and will not be talked out of it — except that
      * a kept file only stays kept when it is actually sent: a redirect, a refusal or an error for
-     * {@code /brand.css?v=v81} goes back to {@code no-store}, or the phone would keep that answer for a year
-     * and the page would never get its styles again until the next release.
+     * {@code /brand.css?v=v81} or the logo goes back to {@code no-store}, or the phone would keep that answer for a
+     * year (or show it as the logo) and the page would never get its styles again until the next release.
      */
     private static class PinnedCacheHeaders extends HttpServletResponseWrapper {
         private final boolean kept;

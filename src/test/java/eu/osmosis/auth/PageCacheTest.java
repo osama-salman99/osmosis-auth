@@ -57,8 +57,33 @@ class PageCacheTest {
             mvc.perform(AdminDashboardTest.onAdmin(get(file))).andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", containsString("no-store")));
         }
-        // The icons are left as they were.
-        mvc.perform(AdminDashboardTest.onAdmin(get("/favicon.svg"))).andExpect(status().isOk())
+        // The other icons are left as they were.
+        mvc.perform(AdminDashboardTest.onAdmin(get("/apple-touch-icon.png"))).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("public")));
+    }
+
+    /**
+     * The logo: kept for a year with the release in its address, which every page uses. The launcher shows Admin's
+     * logo as its tile from the bare address, which is used from the phone's copy at once and checked in the background,
+     * never stored by Cloudflare.
+     */
+    @Test
+    void theLogoIsKeptWithTheReleaseAndRefreshedInTheBackgroundWithout() throws Exception {
+        mvc.perform(AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.owner())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/favicon.svg?v=")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("\"/favicon.svg\""))));
+        for (String page : new String[] {"/", "/signup"}) {
+            mvc.perform(AdminDashboardTest.onAuth(get(page))).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("/favicon.svg?v=")));
+        }
+        String refresh = "private, max-age=0, stale-while-revalidate=2592000";
+        mvc.perform(AdminDashboardTest.onAdmin(get("/favicon.svg?v=v9"))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", KEEP));
+        mvc.perform(AdminDashboardTest.onAuth(get("/favicon.svg?v=v9"))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", KEEP));
+        mvc.perform(AdminDashboardTest.onAdmin(get("/favicon.svg"))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", refresh));
+        mvc.perform(AdminDashboardTest.onAuth(get("/favicon.svg"))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", refresh));
     }
 }

@@ -18,8 +18,12 @@ import org.springframework.mock.web.MockHttpServletResponse;
 class KeptOnlyWhenSentTest {
 
     private static MockHttpServletResponse answer(FilterChain chain) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/brand.css");
-        request.setParameter("v", "v9");
+        return answer("/brand.css", "v9", chain);
+    }
+
+    private static MockHttpServletResponse answer(String path, String release, FilterChain chain) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        if (release != null) request.setParameter("v", release);
         MockHttpServletResponse response = new MockHttpServletResponse();
         new CachePolicyConfig.CachePolicyFilter().doFilter(request, response, chain);
         return response;
@@ -40,9 +44,12 @@ class KeptOnlyWhenSentTest {
                 (req, res) -> ((HttpServletResponse) res).sendError(500, "broken"),
         };
         for (FilterChain chain : answers) {
-            String cache = answer(chain).getHeader("Cache-Control");
-            assertTrue(cache.contains("no-store"), cache);
-            assertFalse(cache.contains("max-age=31536000"), cache);
+            for (String[] asked : new String[][] {{"/brand.css", "v9"}, {"/favicon.svg", "v9"}, {"/favicon.svg", null}}) {
+                String cache = answer(asked[0], asked[1], chain).getHeader("Cache-Control");
+                assertTrue(cache.contains("no-store"), asked[0] + " " + cache);
+                assertFalse(cache.contains("max-age=31536000"), cache);
+                assertFalse(cache.contains("stale-while-revalidate"), cache);
+            }
         }
     }
 }
