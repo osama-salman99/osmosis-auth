@@ -5,6 +5,6 @@
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <style>.i{color:#A8124F}@media (prefers-color-scheme:dark){.i{color:#DA7E9C}}</style>
-  <defs></defs>
-  <g transform="translate(32 32) scale(1) translate(-32 -32)"><g class="i" transform="translate(32 32) scale(1) translate(-50 -50)" fill="currentColor"><g transform="translate(18 18)"><mask id="adminfm" maskUnits="userSpaceOnUse" x="-40" y="-40" width="144" height="144"><rect x="-40" y="-40" width="144" height="144" fill="#fff"/><path d="M20 31L28.5 39.5L44 24" fill="none" stroke="#000" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/></mask><path mask="url(#adminfm)" d="M32 4L56 12V30C56 45 46 55 32 60C18 55 8 45 8 30V12Z"/></g></g></g>
+  <defs/>
+  <g transform="translate(32 32) scale(1) translate(-32 -32)"><g class="i" transform="translate(32 32) scale(1) translate(-50 -50)" fill="currentColor"><g transform="translate(18 18)"><path d="M32,4l24,8v18c0,15 -10,25 -24,30c-14,-5 -24,-15 -24,-30v-18zM14.343,31l14.157,14.157l21.157,-21.157l-5.657,-5.657l-15.5,15.5l-8.5,-8.5z"/></g></g></g>
 </svg>
