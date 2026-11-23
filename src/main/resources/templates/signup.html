@@ -87,19 +87,20 @@
 
     <label for="u">Username</label>
     <input id="u" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none"
+           enterkeyhint="next"
            minlength="3" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,31}" required
            th:value="${username}" autofocus>
     <p class="hint">3 to 32 of a-z, 0-9 . _ -</p>
 
     <label for="p">Password</label>
     <div class="pw">
-      <input id="p" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <input id="p" name="password" type="password" autocomplete="new-password" enterkeyhint="next" minlength="8" maxlength="128" required>
       <button th:replace="~{login :: eye('p')}"></button>
     </div>
 
     <label for="c">Password again</label>
     <div class="pw">
-      <input id="c" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <input id="c" name="confirm" type="password" autocomplete="new-password" enterkeyhint="go" minlength="8" maxlength="128" required>
       <button th:replace="~{login :: eye('c')}"></button>
     </div>
 

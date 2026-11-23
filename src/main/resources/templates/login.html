@@ -515,6 +515,15 @@
       input.focus();
     });
   });
+  // A key that reads Next goes to the next empty field. Left to the browser it sends the half-filled form, which
+  // is refused on the spot with a "fill in this field" bubble over the next one. With the rest already filled
+  // (a password filled in for you), it sends the form as before.
+  form.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing || e.target.getAttribute('enterkeyhint') !== 'next') return;
+    var fields = Array.prototype.slice.call(form.querySelectorAll('input:not([type=hidden])'));
+    var next = fields.slice(fields.indexOf(e.target) + 1).filter(function (i) { return !i.value; })[0];
+    if (next) { e.preventDefault(); next.focus(); }
+  });
   var go = form.querySelector('button[type=submit]'), label = go.textContent, timer;
   function reset() {
     form.removeAttribute('aria-busy');
