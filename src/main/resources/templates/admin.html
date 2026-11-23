@@ -345,7 +345,7 @@
   .problem svg { width: 18px; height: 18px; flex: none; }
 
   /* Phones: no header band; each row is the name with its role and time under it, the button on the right. */
-  @media (max-width: 599px) {
+  @media (max-width: 599px), (min-width: 720px) and (max-width: 1439px) {
     .thead { display: none; }
     .cols, .waiting .cols { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
     .cells .name { grid-column: 1; grid-row: 1; }
@@ -367,6 +367,23 @@
   }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* Tablets and computers (720px and wider): no tabs. Accounts on the left, privileges beside them, both in
+     view at once, and the whole page scrolls as one. The rows keep the phone's compact shape until each column
+     is wide enough for the full table (a 1440px window). */
+  .privs > h2.side { display: none; }
+  @media (min-width: 720px) {
+    .wrap { max-width: 1100px; }
+    .tabs { display: none; }
+    .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start;
+      margin-top: 12px; }
+    [role="tabpanel"][hidden] { display: block; }
+    .waiting[hidden] + section > h2, .privs > h2.side { display: block; }
+  }
+  @media (min-width: 1120px) {
+    .wrap { max-width: 1440px; }
+    .panels { column-gap: 32px; }
+  }
 
   /* Switching tabs: the fleet's switch (as on Health). The old panel's picture slides 24px away from the
      way you are going and fades out; the new one slides in 24px from its own side. Only the pictures move,
@@ -406,6 +423,7 @@
     <button class="tab" type="button" role="tab" id="tab-privileges" aria-controls="p-privileges" aria-selected="false" tabindex="-1">Privileges</button>
   </nav>
 
+  <div class="panels">
   <div role="tabpanel" id="p-accounts" aria-labelledby="tab-accounts">
   <section class="waiting" id="waiting" hidden>
     <h2>Waiting for approval</h2>
@@ -441,12 +459,14 @@
 
   <div role="tabpanel" id="p-privileges" aria-labelledby="tab-privileges" hidden>
   <section class="privs">
+    <h2 class="side">Privileges</h2>
     <div class="table">
       <div class="cols thead" id="privs-head" aria-hidden="true"><span></span><span>Allows</span></div>
       <ul class="rows" id="privs"></ul>
       <p class="key" id="privs-key"></p>
     </div>
   </section>
+  </div>
   </div>
 </div>
 </div>

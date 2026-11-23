@@ -374,8 +374,8 @@
     .panel:focus-within { background: var(--glass-touch-hi); }
   }
 
-  /* Touch: a phone turned sideways has width but no height. */
-  @media (max-width: 759px) and (max-height: 560px) {
+  /* A phone turned sideways has width but no height (today's iPhones are 874-956px wide that way round). */
+  @media (max-height: 560px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
     header { margin-bottom: 12px; }
     .mark { font-size: 24px; }
