@@ -62,9 +62,11 @@ class ErrorPageTest {
     @Test
     void theSignInAddressOpenedDirectlyShowsTheForm() throws Exception {
         HttpResponse<String> r = page("auth.example.test", "/login?next=https%3A%2F%2Fcart.example.test%2F");
-        assertEquals(302, r.statusCode());
+        // Spring Boot 4.2 sends a redirect on the same site as "303, go to /..." (it was "302, go to
+        // https://auth.example.test/..."); a browser follows both the same way.
+        assertEquals(303, r.statusCode());
         assertEquals("no-store", r.headers().firstValue("Cache-Control").orElse(""));
-        assertEquals("https://auth.example.test/?next=https%3A%2F%2Fcart.example.test%2F",
+        assertEquals("/?next=https%3A%2F%2Fcart.example.test%2F",
                 r.headers().firstValue("Location").orElse(""));
     }
 

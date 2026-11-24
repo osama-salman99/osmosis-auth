@@ -70,7 +70,7 @@ class PageCacheTest {
             mvc.perform(AdminDashboardTest.onAuth(get(page))).andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-store"));
         }
-        mvc.perform(AdminDashboardTest.onAuth(get("/login"))).andExpect(status().isFound())
+        mvc.perform(AdminDashboardTest.onAuth(get("/login"))).andExpect(status().isSeeOther())
                 .andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(AdminDashboardTest.onAuth(post("/login")).param("username", "tester").param("password", "wrong")
                         .header("Origin", "https://auth.example.test"))
