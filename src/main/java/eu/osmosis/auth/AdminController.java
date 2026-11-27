@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.ModelAndView;
@@ -57,15 +58,19 @@ public class AdminController {
     private final Site site;
     private final Access access;
     private final UserStore store;
+    private final WebPush push;
+    private final PushStore phones;
 
     public AdminController(@Value("${SSO_SIGNING_KEY:}") String ssoKey,
                            @Value("${app.admin.username:}") String owner,
-                           Site site, Access access, UserStore store) {
+                           Site site, Access access, UserStore store, WebPush push, PushStore phones) {
         this.ssoKey = ssoKey;
         this.owner = owner;
         this.site = site;
         this.access = access;
         this.store = store;
+        this.push = push;
+        this.phones = phones;
     }
 
     @GetMapping("/")
@@ -103,6 +108,64 @@ public class AdminController {
         return ResponseEntity.ok().contentType(type)
                 .cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePublic())
                 .body(new ClassPathResource("admin/" + name));
+    }
+
+    /**
+     * The worker that draws Admin's notifications on the phone. Public, like the icons: the phone fetches it on its
+     * own, and it holds nothing but drawing code. Never stored by Cloudflare, so a new release reaches the phone.
+     */
+    @GetMapping("/sw.js")
+    public ResponseEntity<Resource> serviceWorker() {
+        return ResponseEntity.ok().contentType(MediaType.valueOf("text/javascript"))
+                .header(HttpHeaders.CACHE_CONTROL, CachePolicyConfig.NO_STORE)
+                .body(new ClassPathResource("admin/sw.js"));
+    }
+
+    /** The public half of Admin's signing key, which the phone signs up with. The owner only. */
+    @GetMapping(value = "/api/push/key", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> pushKey(@CookieValue(name = SsoCookie.NAME, required = false) String cookie) {
+        ResponseEntity<?> refused = ownerOnly(cookie);
+        if (refused != null) return refused;
+        try {
+            return json(200, Map.of("key", push.publicKey()));
+        } catch (UserStore.Unavailable e) {
+            return json(503, Map.of("error", "unavailable"));
+        }
+    }
+
+    /**
+     * The owner's phone signing up for Admin's notifications, as its browser describes the subscription
+     * ({endpoint, keys: {p256dh, auth}}). Sent on every open of the home-screen app, so a phone iOS quietly signed
+     * out comes back by itself. A change (it decides which phone hears about sign-ups), so it needs this page's
+     * origin and token like every other change. A new phone gets a first notification at once.
+     */
+    @PutMapping(value = "/api/push/subscription", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> subscribe(@RequestBody(required = false) Map<String, Object> body,
+                                       @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                                       HttpServletRequest request) {
+        ResponseEntity<?> refused = changeAllowed(cookie, request, null);
+        if (refused != null) return refused;
+        Object endpoint = body == null ? null : body.get("endpoint");
+        Object keys = body == null ? null : body.get("keys");
+        if (!(endpoint instanceof String e) || e.length() > 1000 || !WebPush.isPushService(e)
+                || !(keys instanceof Map<?, ?> k)
+                || !(k.get("p256dh") instanceof String p256dh) || !(k.get("auth") instanceof String auth)
+                || p256dh.length() > 200 || auth.length() > 100) {
+            return json(400, Map.of("error", "not a push subscription"));
+        }
+        PushStore.Phone phone = new PushStore.Phone(e, p256dh, auth);
+        boolean fresh;
+        try {
+            fresh = phones.keep(phone);
+        } catch (UserStore.Unavailable x) {
+            return json(503, Map.of("error", "unavailable"));
+        }
+        boolean sent = fresh && push.sendTo(phone, "Admin", "Notifications are on: you will hear when someone signs up.",
+                "/", "welcome");
+        if (fresh) log.info("A phone turned Admin's notifications on");
+        return json(200, Map.of("subscribed", true, "sent", sent));
     }
 
     @GetMapping(value = "/api/users", produces = MediaType.APPLICATION_JSON_VALUE)

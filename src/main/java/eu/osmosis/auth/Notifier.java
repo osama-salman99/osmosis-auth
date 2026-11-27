@@ -5,16 +5,19 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells the owner's phone that someone signed up, through the VPS's own push service. It never
- * says who: a push title and message can be read by anyone who learns the topic, so they carry no
- * name and no personal data, only that someone is waiting and where to look. Fire and forget: a
- * failure is logged and changes nothing for the person signing up.
+ * Tells the owner's phone that someone signed up, as a notification from Admin itself: straight to every phone
+ * that turned Admin's notifications on. Until one has, or when none of them can be reached, it goes through
+ * Health's push inbox instead, so a sign-up is never missed. It never says who: no name and no personal data,
+ * only that someone is waiting and where to look. Fire and forget, on its own thread: a failure is logged and
+ * changes nothing for the person signing up.
  */
 @Component
 public class Notifier {
@@ -24,8 +27,18 @@ public class Notifier {
     static final String TITLE = "New sign-up";
     static final String MESSAGE = "Someone is waiting for access";
 
+    /** Where a tap on Admin's own notification opens. */
+    static final String OPENS = "/";
+    static final String TAG = "signup";
+
     private final String url;
     private final String adminUrl;
+    private final WebPush push;
+    private final ExecutorService sender = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "signup-notifier");
+        t.setDaemon(true);
+        return t;
+    });
     // vps-health's inbox is plain HTTP/1.1 on its own loopback port (8201); its main port (8200) is
     // behind the login and turns a cookie-less post away with a redirect.
     private final HttpClient http = HttpClient.newBuilder()
@@ -33,9 +46,11 @@ public class Notifier {
             .connectTimeout(Duration.ofSeconds(3))
             .build();
 
-    public Notifier(@Value("${osmosis.auth.notify-url:http://127.0.0.1:8201/notify}") String url, Site site) {
+    public Notifier(@Value("${osmosis.auth.notify-url:http://127.0.0.1:8201/notify}") String url, Site site,
+                    WebPush push) {
         this.url = url == null ? "" : url.trim();
         this.adminUrl = site.adminUrl();
+        this.push = push;
     }
 
     static String body(String adminUrl) {
@@ -43,6 +58,14 @@ public class Notifier {
     }
 
     public void newSignup() {
+        sender.execute(() -> {
+            if (push != null && push.send(TITLE, MESSAGE, OPENS, TAG)) return;
+            toHealth();
+        });
+    }
+
+    /** Health's inbox: for as long as no phone has turned Admin's own notifications on. */
+    void toHealth() {
         if (url.isEmpty()) return;
         HttpRequest req;
         try {
