@@ -389,6 +389,24 @@
     .wrap { max-width: none; }   /* the page fills the width, up to the 16px sides */
     .panels { column-gap: 32px; }
   }
+  /* Side by side, the accounts stay in view while the long privileges list scrolls past (pinned at the top, or by
+     their bottom edge when they are taller than the window: the script sets --pin). Sign out is just a button. */
+  @media (min-width: 720px) {
+    #p-accounts { position: sticky; top: var(--pin, 16px); }
+    .leave .btn { width: auto; }
+  }
+  /* A computer's full table (1440px and wider): privileges get the wider side and one line each, the plain words
+     and the privilege's own name in columns of their own, so the list is a fifth shorter. */
+  .privs .code-h { display: none; }
+  @media (min-width: 1440px) {
+    .panels { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+    .cols { grid-template-columns: minmax(0, 1fr) 172px 128px 40px; }
+    .privs .cols { grid-template-columns: 20px minmax(0, 1fr) 184px repeat(var(--roles, 2), 76px); }
+    .privs .code-h { display: block; }
+    .privs .what2 { display: contents; }
+    .privs .cells { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+    .privs .risk { align-self: center; padding-top: 0; }
+  }
 
   /* Switching tabs: the fleet's switch (as on Health). The old panel's picture slides 24px away from the
      way you are going and fades out; the new one slides in 24px from its own side. Only the pictures move,
@@ -475,7 +493,7 @@
   <section class="privs">
     <h2 class="side">Privileges</h2>
     <div class="table">
-      <div class="cols thead" id="privs-head" aria-hidden="true"><span></span><span>Allows</span></div>
+      <div class="cols thead" id="privs-head" aria-hidden="true"><span></span><span>Allows</span><span class="code-h">Privilege</span></div>
       <ul class="rows" id="privs"></ul>
       <p class="key" id="privs-key"></p>
     </div>
@@ -975,12 +993,22 @@
     privHead.classList.toggle('stuck', t > tb + 1);
   }
   document.querySelector('.page').addEventListener('scroll', stuck, { passive: true });
+  // Side by side: the accounts column is pinned 16px from the top, or, when taller than the window, by its bottom
+  // edge 16px above the window's, so every row and button in it can still be reached.
+  var accounts = document.getElementById('p-accounts');
+  function pin() {
+    var z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
+    var room = innerHeight / z - accounts.offsetHeight - 16;
+    accounts.style.setProperty('--pin', Math.min(16, Math.round(room)) + 'px');
+  }
+  if (window.ResizeObserver) new ResizeObserver(pin).observe(accounts);
+  window.addEventListener('resize', pin);
   window.addEventListener('scroll', stuck, { passive: true });
   var YES = ['M5 12.5l4.5 4.5L19 7.5'], NO = ['M8 12h8'];
   function drawPrivileges(privs) {
     var names = roles.map(function (r) { return r.name; });
     privList.parentNode.style.setProperty('--roles', String(names.length || 1));
-    while (privHead.children.length > 2) privHead.removeChild(privHead.lastChild);
+    while (privHead.children.length > 3) privHead.removeChild(privHead.lastChild);
     names.forEach(function (r) { privHead.appendChild(el('span', 'rh', r.toUpperCase())); });
     var items = [], app = null, wide = false, own = false;
     privs.forEach(function (p) {
