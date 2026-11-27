@@ -60,29 +60,33 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png?v=2">
 <link rel="stylesheet" href="/brand.css?v=@OSMOSIS_VERSION@">
 <style>
-  /* A plain working tool in rose and white: one table, square-ish corners, hairlines, no shadows,
+  /* A plain working tool in rose and white: white tables framed on a deeper rose page, square-ish corners,
      every column lined up across every row. The rose comes from /brand.css (--brand, --brand-ink). */
   :root {
-    --page: #FCF6F7;
+    --page: #F1E2E7;          /* deep enough that each white table reads as its own block */
     --card: #FFFFFF;
-    --head: #FCF0F3;          /* the table's header band: the palest rose */
-    --line: #EEDADF;
-    --line-soft: #F5E9EC;
+    --head: #F8E7EC;          /* the table's header band */
+    --band: #FCF2F5;          /* an app's group band inside the privileges table: paler than the header */
+    --line: #E3C8D0;          /* a table's frame and its header's edge */
+    --line-soft: #F1E2E6;     /* between rows */
+    --frame: 0 1px 2px rgba(48, 23, 31, .06), 0 2px 8px rgba(48, 23, 31, .04);
     --text: #30171F;
-    --soft: #7E626A;
+    --soft: #74575F;
     --on-brand: #3B1623;      /* text on a rose fill */
-    --wait: #A35F00;
+    --wait: #8F5400;
     --danger: #C0303B;
     --r: 6px;                 /* one corner size for every container and button */
     --x: 16px;                /* one inset: every cell, heading and the header line up on it */
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --page: #1E0F14;
+      --page: #160A0E;
       --card: #28161B;
       --head: #361B24;
-      --line: #492B34;
+      --band: #301920;
+      --line: #55333E;
       --line-soft: #3B222A;
+      --frame: 0 1px 2px rgba(0, 0, 0, .4);
       --text: #F6E9EC;
       --soft: #B4969E;
       --wait: #F0B04A;
@@ -189,7 +193,7 @@
   .privs .thead.stuck::before { content: ""; position: absolute; left: -1px; right: -1px; bottom: 100%; height: 160px; background: var(--page); }
   .privs .rh, .privs .mark { justify-self: center; }
   .privs .rh { color: var(--brand-ink); }
-  .group { min-height: 34px; display: flex; align-items: center; padding: 0 var(--x); background: var(--head);
+  .group { min-height: 34px; display: flex; align-items: center; padding: 0 var(--x); background: var(--band);
     border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-soft);
     font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-ink); }
   .rows > .group:first-child { border-top: 0; }
@@ -234,7 +238,7 @@
   .waiting[hidden] + section { margin-top: 0; }
 
   /* The table. Header and rows share one column template, so every value sits under its heading. */
-  .table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; box-shadow: var(--frame); }
   .waiting .table { border-color: color-mix(in srgb, var(--wait) 45%, var(--line)); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) 196px 128px 40px; align-items: center; column-gap: 16px; padding: 0 var(--x); }
   .waiting .cols { grid-template-columns: minmax(0, 1fr) 128px; }
@@ -297,7 +301,13 @@
   .tag.none { color: var(--soft); background: transparent; border-color: var(--line); }
 
   /* Edit panel: opens under its row, the role choices first, then the account's other actions. */
-  .edit { padding: 4px var(--x) var(--x); border-top: 1px dashed var(--line); background: color-mix(in srgb, var(--head) 40%, var(--card)); }
+  .edit { padding: 4px var(--x) var(--x); border-top: 1px solid var(--line-soft); }
+  /* The account being edited and its panel are one block: a rose bar down the left edge, one shared tint, and the
+     table's firm line above and below it, so it reads apart from the rows around it. */
+  .row:has(> .edit) { position: relative; background: var(--band); border-top-color: var(--line); }
+  .row:has(> .edit) + .row { border-top-color: var(--line); }
+  .row:has(> .edit)::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--brand); z-index: 1; }
+  .row:has(> .edit) > .cells { background: transparent; }
   .edit[hidden] { display: none; }
   /* Opening and closing, the panel's height glides so the rows below move with it instead of jumping. */
   .edit.sliding { overflow: hidden; }
