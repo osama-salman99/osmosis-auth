@@ -252,6 +252,8 @@
   /* How long a role still counts: an hourglass and the time left; once over, a red "Ended". */
   .left { display: inline-flex; align-items: center; gap: 5px; color: var(--soft); font-size: 14px; white-space: nowrap; }
   .left svg { width: 14px; height: 14px; flex: none; }
+  /* Under two days left: amber, so whoever needs more time stands out at a glance. */
+  .left.soon { color: var(--wait); font-weight: 600; }
   .left.ended { height: 22px; padding: 0 7px; border-radius: 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em;
     color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); }
 
@@ -523,6 +525,8 @@
   var PEN = ['M4 20h4L19 9l-4-4L4 16v4Z', 'M13.5 6.5l4 4'];
   var WARN = ['M12 4l9 16H3z', 'M12 10v4', 'M12 17v.1'];
   var LOCK = ['M7 11V8a5 5 0 0 1 10 0v3', 'M5 11h14v9H5z'];
+  // Last sign-in: an arrow going in through a door (the clock is for "signed up").
+  var SIGNIN = ['M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3', 'M10 16l4-4-4-4', 'M14 12H4'];
 
   function ago(sec) {
     if (!sec) return 'Never';
@@ -542,9 +546,9 @@
     var d = new Date(sec * 1000);
     return dayMonth(sec) + ' ' + d.getFullYear() + ', ' + two(d.getHours()) + ':' + two(d.getMinutes());
   }
-  function timeCell(sec, title) {
+  function timeCell(sec, title, shape) {
     var t = el('span', 'when');
-    t.appendChild(icon(CLOCK));
+    t.appendChild(icon(shape || CLOCK));
     t.appendChild(document.createTextNode(ago(sec)));
     t.title = title;
     return t;
@@ -568,10 +572,11 @@
       t = el('span', 'left ended', 'ENDED');
       t.title = 'Ended ' + when(u.roleUntil) + '. Edit to let them in again.';
     } else {
-      t = el('span', 'left');
+      var soon = u.roleUntil - now < 2 * 86400;
+      t = el('span', soon ? 'left soon' : 'left');
       t.appendChild(icon(HOURGLASS));
       t.appendChild(document.createTextNode(leftText(u.roleUntil)));
-      t.title = 'Until ' + when(u.roleUntil);
+      t.title = (soon ? 'Ends soon: until ' : 'Until ') + when(u.roleUntil);
     }
     return t;
   }
@@ -849,7 +854,7 @@
     var roleCell = el('span', 'role'); roleCell.appendChild(tag(u.role));
     var end = endCell(u); if (end) roleCell.appendChild(end);
     meta.appendChild(roleCell);
-    meta.appendChild(timeCell(u.lastSignIn, u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in'));
+    meta.appendChild(timeCell(u.lastSignIn, u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in', SIGNIN));
     c.appendChild(meta);
     var edit = el('button', 'btn end'); edit.type = 'button';
     edit.appendChild(icon(PEN)); edit.title = 'Edit';
