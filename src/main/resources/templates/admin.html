@@ -259,16 +259,19 @@
   .for { margin: 0; padding: 0; border: 0; min-width: 0; }
   .for legend { padding: 0 0 6px; }
   .seg { display: flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); }
-  .seg label { flex: 1 1 auto; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; min-height: 36px;
-    padding: 0 4px; font-size: 14px; font-weight: 500; color: var(--soft); cursor: pointer; white-space: nowrap;
+  /* Each choice says where it ends: what it is on top, the end date it gives under it. "1 week" means a week from
+     today, not a week more, so the date keeps anyone from shortening a guest's time by accident. */
+  .seg label { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; min-height: 52px; padding: 6px 2px; font-size: 14px; font-weight: 500; line-height: 18px; color: var(--soft); cursor: pointer; white-space: nowrap;
     border-left: 1px solid var(--line); -webkit-tap-highlight-color: transparent; transition: background 120ms ease, color 120ms ease; }
   .seg label:first-child { border-left: 0; }
   .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   /* Picked: filled and underlined, same weight, so no segment changes width. */
   .seg label:has(input:checked) { background: var(--head); color: var(--brand-ink); box-shadow: inset 0 -2px 0 var(--brand-ink); }
+  .seg .on-date { font-size: 12px; font-weight: 500; line-height: 16px; color: var(--soft); }
+  .seg label:has(input:checked) .on-date { color: var(--text); }
   .seg label:has(input:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: -3px; }
   .seg label:active { background: var(--head); transition-duration: 40ms; }
-  @media (pointer: coarse) { .seg label { min-height: 44px; } }
   .edit .for[hidden] { display: none; }
   .when { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: 14px; white-space: nowrap; }
   .when svg { width: 14px; height: 14px; flex: none; }
@@ -578,14 +581,17 @@
     var fs = el('fieldset', 'for');
     fs.appendChild(el('legend', null, 'For how long'));
     var row = el('div', 'seg'), name = 'span-' + (++segN);
-    // Keeping the end it has: just its date, so five choices still fit a phone's width.
-    var opts = keepUntil ? [{ days: 'keep', text: dayMonth(keepUntil), title: 'Keep: until ' + when(keepUntil) }].concat(SPANS) : SPANS;
+    // Keeping the end it has comes first; every choice shows the date it ends on.
+    var now = Math.floor(Date.now() / 1000);
+    var opts = keepUntil ? [{ days: 'keep', text: 'Keep', until: keepUntil }].concat(SPANS) : SPANS;
     opts.forEach(function (o) {
       var lab = el('label'), input = el('input');
       input.type = 'radio'; input.name = name; input.value = String(o.days); input.checked = o.days === current;
       input.addEventListener('change', function () { onPick(o.days); });
-      lab.appendChild(input); lab.appendChild(document.createTextNode(o.text));
-      if (o.title) lab.title = o.title;
+      var until = o.until || (o.days ? now + o.days * 86400 : 0);
+      lab.appendChild(input); lab.appendChild(el('span', null, o.text));
+      lab.appendChild(el('span', 'on-date', until ? dayMonth(until) : 'No end'));
+      lab.title = until ? 'Until ' + when(until) : 'No end date';
       row.appendChild(lab);
     });
     fs.appendChild(row);
