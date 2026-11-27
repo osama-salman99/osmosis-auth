@@ -206,6 +206,10 @@
   .mark svg { width: 20px; height: 20px; }
   .mark.yes { color: var(--brand-ink); }
   .mark.no { color: color-mix(in srgb, var(--soft) 45%, transparent); }
+  /* While a role is being picked for someone, the other roles' columns fade, so its column reads on its own. */
+  .privs .rh, .privs .mark { transition: opacity 200ms ease; }
+  .privs .dim { opacity: .25; }
+  @media (prefers-reduced-motion: reduce) { .privs .rh, .privs .mark { transition: none; } }
   .key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 12px var(--x); border-top: 1px solid var(--line);
     font-size: 13px; color: var(--soft); }
   .key span { display: inline-flex; align-items: center; gap: 6px; }
@@ -656,7 +660,7 @@
   var slideIn = null;   // whose panel was just opened, so draw() slides it in
   function closePanel(then) {
     var box = list.querySelector('.edit');
-    slide(box, false, function () { openUser = null; if (then) then(); else draw(); });
+    slide(box, false, function () { openUser = null; showRole(null); if (then) then(); else draw(); });
   }
 
   // A line the list's own refresh put up (no connection, accounts down) goes again once a refresh works.
@@ -816,11 +820,12 @@
       var lab = el('label', 'opt');
       var input = el('input'); input.type = 'radio'; input.name = 'role-' + u.username; input.value = ch.value;
       input.checked = ch.value === picked;
-      input.addEventListener('change', function () { picked = input.value; ready(); });
+      input.addEventListener('change', function () { picked = input.value; showRole(picked); ready(); });
       lab.appendChild(input); lab.appendChild(tag(ch.value)); lab.appendChild(el('span', 'what', ch.what));
       fs.appendChild(lab);
     });
     box.appendChild(fs);
+    showRole(picked);
     var span = spanPicker(firstDays, keep, function (d) { days = d; ready(); });
     span.style.marginTop = '4px';
     box.appendChild(span);
@@ -1005,11 +1010,19 @@
   window.addEventListener('resize', pin);
   window.addEventListener('scroll', stuck, { passive: true });
   var YES = ['M5 12.5l4.5 4.5L19 7.5'], NO = ['M8 12h8'];
+  // The role picked in an open edit panel: its column in the privileges table stays, the others fade.
+  var shownRole = null;
+  function showRole(r) {
+    shownRole = r || null;
+    document.querySelectorAll('#privs-head [data-role], #privs [data-role]').forEach(function (e) {
+      e.classList.toggle('dim', !!shownRole && e.getAttribute('data-role') !== shownRole);
+    });
+  }
   function drawPrivileges(privs) {
     var names = roles.map(function (r) { return r.name; });
     privList.parentNode.style.setProperty('--roles', String(names.length || 1));
     while (privHead.children.length > 3) privHead.removeChild(privHead.lastChild);
-    names.forEach(function (r) { privHead.appendChild(el('span', 'rh', r.toUpperCase())); });
+    names.forEach(function (r) { var h = el('span', 'rh', r.toUpperCase()); h.setAttribute('data-role', r); privHead.appendChild(h); });
     var items = [], app = null, wide = false, own = false;
     privs.forEach(function (p) {
       if (p.app !== app) {
@@ -1029,7 +1042,7 @@
       c.appendChild(what);
       names.forEach(function (r) {
         var has = (p.roles || []).indexOf(r) >= 0;
-        var m = el('span', 'mark ' + (has ? 'yes' : 'no'));
+        var m = el('span', 'mark ' + (has ? 'yes' : 'no')); m.setAttribute('data-role', r);
         m.appendChild(icon(has ? YES : NO));
         m.appendChild(el('span', 'sr', r.toUpperCase() + (has ? ': yes' : ': no')));
         m.title = r.toUpperCase() + (has ? ' holds this' : ' does not hold this');
@@ -1039,6 +1052,7 @@
       items.push(li);
     });
     privList.replaceChildren.apply(privList, items);
+    showRole(shownRole);
     var key = [];
     if (wide) { var k = el('span', 'wide'); k.appendChild(icon(WARN)); k.appendChild(document.createTextNode('Reaches the whole server')); key.push(k); }
     if (own) { var o = el('span'); o.appendChild(icon(LOCK)); o.appendChild(document.createTextNode('Owner only')); key.push(o); }
