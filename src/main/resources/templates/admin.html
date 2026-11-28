@@ -168,7 +168,7 @@
   .tab {
     display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 var(--x); margin-bottom: -1px;
     font-size: 15px; font-weight: 500; line-height: 20px; color: var(--soft); background: none; border: 0; border-bottom: 3px solid transparent;
-    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 120ms ease, border-color 120ms ease;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
   }
   .tab:first-child { padding-left: 0; }
   .tab[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--brand-ink); }
@@ -179,7 +179,8 @@
   }
   .tab .count[hidden] { display: none; }
   @media (hover: hover) and (pointer: fine) { .tab:hover { color: var(--text); } }
-  .tab:active { color: var(--text); transition-duration: 40ms; }
+  /* Pressed: a faint wash too, so even the open tab answers the finger. */
+  .tab:active { color: var(--text); background: var(--head); transition-duration: 40ms; }
   [role="tabpanel"][hidden] { display: none; }
 
   /* Privileges: a grid like GitHub's and Slack's roles tables. One row per privilege, one column per role
