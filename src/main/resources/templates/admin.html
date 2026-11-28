@@ -608,7 +608,7 @@
     var t;
     if (a.lockedForNewDevices) {
       t = el('span', 'left ended tries', 'LOCKED');
-      t.title = a.wrongTries + ' wrong passwords this hour: new devices are locked out for now. Devices that signed in before still get in.';
+      t.title = a.wrongTries + ' wrong passwords this hour: new devices held for now';
     } else {
       t = el('span', 'left tries');
       t.appendChild(icon(SHIELD));
