@@ -150,6 +150,36 @@ class AdminDashboardTest {
         assertEquals(64, tokenFor(owner).length());
     }
 
+    @Autowired
+    AccountThrottle throttle;
+
+    @Test
+    void theOwnerSeesWrongPasswordsTriedAtAnAccountWhileTheyCount() throws Exception {
+        throttle.reset(AccountThrottle.key(false, "guestie"));
+        throttle.reset(AccountThrottle.key(true, TestLogin.USERNAME));
+        mvc.perform(onAdmin(get("/api/users")).cookie(owner))
+                .andExpect(jsonPath("$.users[?(@.username=='guestie')].wrongTries").value(0))
+                .andExpect(jsonPath("$.owner.wrongTries").value(0));
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/login").header("CF-Connecting-IP", "198.51.100." + (20 + i))
+                    .param("username", "guestie").param("password", "not the password"));
+        }
+        mvc.perform(post("/login").header("CF-Connecting-IP", "198.51.100.30")
+                .param("username", TestLogin.USERNAME).param("password", "not the password either"));
+        mvc.perform(onAdmin(get("/api/users")).cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.users[?(@.username=='guestie')].wrongTries").value(3))
+                .andExpect(jsonPath("$.users[?(@.username=='guestie')].lockedForNewDevices").value(false))
+                .andExpect(jsonPath("$.users[?(@.username=='waiter')].wrongTries").value(0))
+                .andExpect(jsonPath("$.owner.wrongTries").value(1));
+        // At the cap new devices are locked out of the account, and the page says so.
+        for (int i = 3; i < AccountThrottle.MAX_FAILURES; i++) throttle.recordFailure(AccountThrottle.key(false, "guestie"));
+        mvc.perform(onAdmin(get("/api/users")).cookie(owner))
+                .andExpect(jsonPath("$.users[?(@.username=='guestie')].lockedForNewDevices").value(true));
+        throttle.reset(AccountThrottle.key(false, "guestie"));
+        throttle.reset(AccountThrottle.key(true, TestLogin.USERNAME));
+    }
+
     @Test
     void theListNamesEveryoneButTheOwnerAndNoHashes() throws Exception {
         MvcResult r = mvc.perform(onAdmin(get("/api/users")).cookie(owner))

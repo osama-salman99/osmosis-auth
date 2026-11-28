@@ -257,12 +257,14 @@
   .cells { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
   .name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
   .meta { display: contents; }
-  .role { display: inline-flex; align-items: center; gap: 10px; }
+  /* Role, time left and wrong tries can outgrow the column: they wrap rather than run under the pencil. */
+  .role { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
   /* How long a role still counts: an hourglass and the time left; once over, a red "Ended". */
   .left { display: inline-flex; align-items: center; gap: 5px; color: var(--soft); font-size: 14px; white-space: nowrap; }
   .left svg { width: 14px; height: 14px; flex: none; }
   /* Under two days left: amber, so whoever needs more time stands out at a glance. */
   .left.soon { color: var(--wait); font-weight: 600; }
+  .left.tries { color: var(--danger); font-weight: 600; }
   .left.ended { height: 22px; padding: 0 7px; border-radius: 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em;
     color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); }
 
@@ -382,7 +384,7 @@
     .thead { display: none; }
     .cols, .waiting .cols { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
     .cells .name { grid-column: 1; grid-row: 1; }
-    .meta { display: flex; align-items: center; gap: 10px; grid-column: 1; grid-row: 2; }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; grid-column: 1; grid-row: 2; }
     .cells .end, .cells .acts { grid-column: 2; grid-row: 1 / span 2; }
     .waiting .cells .for { grid-column: 1 / -1; grid-row: 3; margin-top: 6px; }
     .waiting .cells .acts { grid-column: 1 / -1; grid-row: 4; justify-self: stretch; margin-top: 4px; }
@@ -597,6 +599,23 @@
   function when(sec) {
     var d = new Date(sec * 1000);
     return dayMonth(sec) + ' ' + d.getFullYear() + ', ' + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
+  // Someone typing wrong passwords at this account from a device that never signed in to it: shown only while it
+  // lasts (an hour). At the cap new devices are locked out for now; devices that signed in before still get in.
+  var SHIELD = ['M12 3l7 3v5c0 4.4-3 8.3-7 9.5-4-1.2-7-5.1-7-9.5V6l7-3Z', 'M12 8.5v4', 'M12 15.5h.01'];
+  function triesCell(a) {
+    if (!a || !a.wrongTries) return null;
+    var t;
+    if (a.lockedForNewDevices) {
+      t = el('span', 'left ended tries', 'LOCKED');
+      t.title = a.wrongTries + ' wrong passwords this hour: new devices are locked out for now. Devices that signed in before still get in.';
+    } else {
+      t = el('span', 'left tries');
+      t.appendChild(icon(SHIELD));
+      t.appendChild(document.createTextNode(a.wrongTries + ' wrong'));
+      t.title = a.wrongTries + ' wrong password' + (a.wrongTries === 1 ? '' : 's') + ' from new devices this hour';
+    }
+    return t;
   }
   function timeCell(sec, title, shape) {
     var t = el('span', 'when');
@@ -906,6 +925,7 @@
     var meta = el('span', 'meta');
     var roleCell = el('span', 'role'); roleCell.appendChild(tag(u.role));
     var end = endCell(u); if (end) roleCell.appendChild(end);
+    var tries = triesCell(u); if (tries) roleCell.appendChild(tries);
     meta.appendChild(roleCell);
     meta.appendChild(timeCell(u.lastSignIn, u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in', SIGNIN));
     c.appendChild(meta);
@@ -1000,6 +1020,9 @@
     waitBox.hidden = waiting.length === 0;
 
     while (ownerRow.nextSibling) list.removeChild(ownerRow.nextSibling);
+    var ownerRole = ownerRow.querySelector('.role'), ownerTries = ownerRole.querySelector('.tries');
+    if (ownerTries) ownerRole.removeChild(ownerTries);
+    ownerTries = triesCell(data.owner); if (ownerTries) ownerRole.appendChild(ownerTries);
     members.forEach(function (u) { list.appendChild(memberRow(u)); });
     // A panel just opened glides in from its first frame (it is in the page now, so its height is known).
     if (slideIn) { slideIn = null; slide(list.querySelector('.edit'), true); }

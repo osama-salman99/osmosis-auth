@@ -60,10 +60,12 @@ public class AdminController {
     private final UserStore store;
     private final WebPush push;
     private final PushStore phones;
+    private final AccountThrottle throttle;
 
     public AdminController(@Value("${SSO_SIGNING_KEY:}") String ssoKey,
                            @Value("${app.admin.username:}") String owner,
-                           Site site, Access access, UserStore store, WebPush push, PushStore phones) {
+                           Site site, Access access, UserStore store, WebPush push, PushStore phones,
+                           AccountThrottle throttle) {
         this.ssoKey = ssoKey;
         this.owner = owner;
         this.site = site;
@@ -71,6 +73,15 @@ public class AdminController {
         this.store = store;
         this.push = push;
         this.phones = phones;
+        this.throttle = throttle;
+    }
+
+    // Wrong passwords new devices tried at an account this hour, and whether that has locked new
+    // devices out of it for now: the owner sees someone guessing while it happens.
+    private void putTries(Map<String, Object> m, String key) {
+        int tries = throttle.recentFailures(key);
+        m.put("wrongTries", tries);
+        m.put("lockedForNewDevices", tries >= AccountThrottle.MAX_FAILURES);
     }
 
     @GetMapping("/")
@@ -183,6 +194,7 @@ public class AdminController {
                 m.put("roleUntil", Access.effectiveRole(u.role()) == null ? null : u.roleUntil());
                 m.put("createdAt", u.createdAt());
                 m.put("lastSignIn", u.lastSignIn());
+                putTries(m, AccountThrottle.key(false, u.username()));
                 users.add(m);
             }
         } catch (UserStore.Unavailable e) {
@@ -211,7 +223,11 @@ public class AdminController {
             privileges.add(m);
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("owner", Map.of("username", owner, "role", Roles.OWNER));
+        Map<String, Object> ownerBody = new LinkedHashMap<>();
+        ownerBody.put("username", owner);
+        ownerBody.put("role", Roles.OWNER);
+        putTries(ownerBody, AccountThrottle.key(true, owner));
+        body.put("owner", ownerBody);
         body.put("users", users);
         body.put("roles", roles);
         body.put("privileges", privileges);

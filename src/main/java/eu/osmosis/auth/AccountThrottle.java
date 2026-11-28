@@ -48,6 +48,17 @@ public class AccountThrottle {
         return d.size() >= MAX_FAILURES;
     }
 
+    /**
+     * How many wrong passwords new devices have tried at this account in the current window: what the
+     * owner's Admin page shows. Reading it changes nothing about the cap.
+     */
+    public synchronized int recentFailures(String account) {
+        Deque<Long> d = failures.get(account);
+        if (d == null) return 0;
+        prune(d);
+        return d.size();
+    }
+
     /** Count one wrong password at this account from a device that has never signed in to it. */
     public synchronized void recordFailure(String account) {
         Deque<Long> d = failures.remove(account); // re-inserted last: the map stays oldest-first
