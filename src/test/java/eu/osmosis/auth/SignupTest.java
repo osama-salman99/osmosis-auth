@@ -108,7 +108,8 @@ class SignupTest {
     void bothFormsCanShowTheirPasswordsAndNameWhereTheyLead() throws Exception {
         mvc.perform(get("/").param("next", "https://home-control.example.test/"))
                 .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))
-                .andExpect(content().string(Matchers.containsString("Continuing to Home Control")))
+                .andExpect(content().string(Matchers.containsString("Sign in to Home Control")))
+                .andExpect(content().string(Matchers.containsString("src=\"https://home-control.example.test/favicon.svg\"")))
                 .andExpect(content().string(Matchers.containsString("data-busy=")));
         mvc.perform(get("/signup"))
                 .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))

@@ -44,7 +44,18 @@ class CustomDomainLoginTest {
         mvc.perform(get("/").param("next", "https://app.example.org/x?y=1"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("next", "https://app.example.org/x?y=1"))
-                .andExpect(content().string(containsString("Continuing to App")));
+                .andExpect(content().string(containsString("Sign in to App")));
+    }
+
+    @Test
+    void leadsWithTheDestinationsOwnLogoFromItsHostOnly() throws Exception {
+        mvc.perform(get("/").param("next", "https://someone@app.example.org:8443/x"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("goingToIcon", "https://app.example.org:8443/favicon.svg"));
+        mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">Sign in</h1>")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Example City"))));
     }
 
     @Test

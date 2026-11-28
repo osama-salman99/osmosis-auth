@@ -125,6 +125,20 @@ public class LoginController {
         return required == null ? null : Site.appName(required);
     }
 
+    // The logo the sign-in page leads with: the favicon of the app it is on its way to (the
+    // launcher's for the bare domain). Only hosts safeNext lets through ever get here.
+    @ModelAttribute("goingToIcon")
+    public String goingToIcon(@RequestParam(required = false) String next) {
+        try {
+            URI dest = URI.create(site.checkedNext(next));
+            if (dest.getScheme() == null || dest.getHost() == null) return null;
+            return dest.getScheme() + "://" + dest.getHost() + (dest.getPort() < 0 ? "" : ":" + dest.getPort())
+                    + "/favicon.svg";
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     @GetMapping("/")
     public String form(@RequestParam(required = false) String next,
                        @RequestParam(required = false) String error,

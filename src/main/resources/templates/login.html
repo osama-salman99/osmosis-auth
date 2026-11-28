@@ -21,6 +21,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <!-- Manrope, served from here: no visitor's address goes to Google, and nothing outside waits before the first paint. -->
 <link rel="preload" href="/fonts/manrope-v23-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" th:if="${goingToIcon}" th:href="${goingToIcon}" href="https://example.test/favicon.svg">
 <style>@font-face { font-family: 'Manrope'; src: url('/fonts/manrope-v23-latin.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }</style>
 <style th:fragment="glass-style">
   /* ── Atmosphere ─────────────────────────────────────────────────────────
@@ -139,12 +140,17 @@
   .wrap {
     position: relative; z-index: 1;
     max-width: 420px; width: 100%;
-    margin: auto;               /* centred in the column, footer stays on the floor */
+    margin: auto;               /* centred in the column */
   }
 
   header { margin-bottom: clamp(18px, 3.4vw, 28px); }
   .mark { font-size: clamp(26px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; margin: 0; }
   .tag { margin: 6px 0 0; font-size: clamp(13px, 2vw, 15px); font-weight: 300; color: var(--soft); }
+  /* The sign-in page leads with where you are going: that app's own logo, from its favicon. */
+  header .app { display: block; width: 48px; height: 48px; margin: 0 0 14px; }
+  /* No label above the first field there: the heading and the button already say "Sign in". */
+  .signin > label:first-of-type { margin-top: 4px; }
+  .signin > .note ~ label:first-of-type { margin-top: 18px; }
 
   /* ── the one tile ── */
   .panel {
@@ -352,14 +358,6 @@
   }
   .alt a:focus-visible, a.btn:focus-visible { outline: none; border-color: var(--text); }
 
-  footer {
-    position: relative; z-index: 1;
-    max-width: 420px; width: 100%;
-    margin: clamp(22px, 4vw, 36px) auto 0;
-    display: flex; justify-content: space-between; gap: 12px;
-    font-size: 12px; font-weight: 300; color: var(--soft);
-  }
-  footer .where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Touch: seven backdrop-filtered layers over an animating backdrop is the one
      genuinely expensive thing on the launcher; there is only one here, but the
@@ -379,9 +377,9 @@
     body { padding-top: calc(14px + env(safe-area-inset-top)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
     header { margin-bottom: 12px; }
     .mark { font-size: 24px; }
+    header .app { width: 36px; height: 36px; margin-bottom: 8px; }
     .tag { font-size: 12px; }
     label { margin-top: 12px; }
-    footer { margin-top: 12px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -411,12 +409,11 @@
 
 <div class="wrap">
   <header>
-    <h1 class="mark">osmosis</h1>
-    <p class="tag">One sign-in for everything here.</p>
+    <img class="app" th:if="${goingToIcon}" th:src="${goingToIcon}" src="https://example.test/favicon.svg" alt="" width="48" height="48" onerror="this.remove()">
+    <h1 class="mark" th:text="${goingTo} != null ? 'Sign in to ' + ${goingTo} : 'Sign in'">Sign in</h1>
   </header>
 
-  <form class="panel" method="post" action="/login" id="form">
-    <span class="label"><span class="pip"></span>Sign in</span>
+  <form class="panel signin" method="post" action="/login" id="form">
 
     <p class="note err" role="alert" th:if="${error}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
@@ -474,11 +471,6 @@
     </a>
   </nav>
 </div>
-
-<footer>
-  <span class="where" th:text="${goingTo} != null ? 'Continuing to ' + ${goingTo} : 'Sign in to continue'">Sign in to continue</span>
-  <span>One VPS</span>
-</footer>
 
 <script>
 /* The launcher pauses its drift in a hidden tab; so does this. */
