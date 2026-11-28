@@ -305,10 +305,12 @@
   .edit { padding: 4px var(--x) var(--x); border-top: 1px solid var(--line-soft); }
   /* The account being edited and its panel are one block: a rose bar down the left edge, one shared tint, and the
      table's firm line above and below it, so it reads apart from the rows around it. */
+  .row.member > .cells { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .row:has(> .edit) { position: relative; background: var(--band); border-top-color: var(--line); }
   .row:has(> .edit) + .row { border-top-color: var(--line); }
   .row:has(> .edit)::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--brand); z-index: 1; }
   .row:has(> .edit) > .cells { background: transparent; }
+  .row.member > .cells:active { background: var(--head); }
   .edit[hidden] { display: none; }
   /* Opening and closing, the panel's height glides so the rows below move with it instead of jumping. */
   .edit.sliding { overflow: hidden; }
@@ -895,7 +897,7 @@
   }
 
   function memberRow(u) {
-    var li = el('li', 'row');
+    var li = el('li', 'row member');
     li.dataset.user = u.username;
     var c = el('div', 'cols cells');
     var name = el('span', 'name', u.username);
@@ -918,6 +920,8 @@
       openUser = u.username; slideIn = u.username; draw();
     });
     c.appendChild(edit);
+    // The whole row opens (and shuts) its panel, not only the pencil: the row is what the finger goes for.
+    c.addEventListener('click', function (e) { if (!e.target.closest('button')) edit.click(); });
     li.appendChild(c);
     if (isOpen) li.appendChild(editPanel(u));
     return li;
