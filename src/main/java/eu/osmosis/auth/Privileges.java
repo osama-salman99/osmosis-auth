@@ -42,6 +42,8 @@ final class Privileges {
             of("mail:edit", "Change mail filters"),
             of("gold:view", "See purchases"),
             of("gold:edit", "Change purchases"),
+            of("closet:view", "See the closet and its pictures"),
+            of("closet:edit", "Make pictures, change the wardrobe"),
             of("media:view", "See files"),
             of("media:edit", "Upload and delete files"),
             of("home:view", "See the planner"),
