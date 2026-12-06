@@ -23,6 +23,8 @@ final class Roles {
     static {
         PRIVILEGES.put(OWNER, List.of(ALL));
         PRIVILEGES.put("guest", List.of("home-control:lights"));
+        // The television's own account: it plays the videos on Stream and keeps its place in them, nothing else.
+        PRIVILEGES.put("tv", List.of("stream:view", "stream:watch"));
     }
 
     private Roles() {}

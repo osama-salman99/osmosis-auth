@@ -393,7 +393,9 @@
     .opt .tag { justify-self: start; }
     .opt .what { grid-column: 2; }
     .privs .thead { display: grid; }
-    .privs .cols { grid-template-columns: 18px minmax(0, 1fr) repeat(var(--roles, 2), 58px); column-gap: 8px; padding-right: 8px; }
+    /* Three roles on a phone: slim columns and a tighter heading, so what a privilege allows keeps most of the row. */
+    .privs .cols { grid-template-columns: 18px minmax(0, 1fr) repeat(var(--roles, 3), 50px); column-gap: 6px; padding-right: 8px; }
+    .privs .rh { font-size: 11px; letter-spacing: 0; }
     .privs .cells .what2, .privs .cells .risk, .privs .cells .mark { grid-row: auto; }
     .tab { flex: 1; justify-content: center; padding: 0 8px; }
     .tab:first-child { padding-left: 8px; }

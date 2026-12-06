@@ -19,7 +19,8 @@ class RolesTest {
         assertEquals(List.of("home-control:lights"), Roles.privileges("guest"));
         assertEquals(List.of(), Roles.privileges(null));
         assertEquals(List.of(), Roles.privileges("superuser"));
-        assertEquals(List.of("osmosis", "guest"), List.copyOf(Roles.all().keySet()));
+        assertEquals(List.of("stream:view", "stream:watch"), Roles.privileges("tv"));
+        assertEquals(List.of("osmosis", "guest", "tv"), List.copyOf(Roles.all().keySet()));
     }
 
     @Test
@@ -53,6 +54,23 @@ class RolesTest {
         assertFalse(Roles.has(List.of(), "home-control:*"));
         assertFalse(Roles.has(null, "home-control:*"));
         assertFalse(Roles.has(guest, null));
+    }
+
+    /** The television's account opens Stream to watch, and not one other thing on the server. */
+    @Test
+    void theTvRoleOnlyWatches() {
+        List<String> tv = Roles.privileges("tv");
+        assertTrue(Roles.has(tv, "stream:*"), "it may sign in to Stream");
+        assertTrue(Roles.has(tv, "stream:view"));
+        assertTrue(Roles.has(tv, "stream:watch"));
+        assertFalse(Roles.has(tv, "stream:edit"), "it may not add, rename or delete");
+        for (Privileges.Privilege p : Privileges.ALL) {
+            if (!p.name().startsWith("stream:")) {
+                assertFalse(Roles.has(tv, p.name()), p.name());
+                assertFalse(Roles.has(tv, p.name().substring(0, p.name().indexOf(':')) + ":*"), p.name());
+            }
+        }
+        assertFalse(Roles.has(Roles.privileges("guest"), "stream:*"), "a guest gets no videos");
     }
 
     @Test
