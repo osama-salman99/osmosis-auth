@@ -24,7 +24,7 @@ public class Site {
     public Site(
             // The domain every service lives under (OSMOSIS_AUTH_DOMAIN): the cookie is shared by
             // all of its hosts, and only they are allowed as ?next.
-            @Value("${osmosis.auth.domain:" + SsoCookie.DEFAULT_DOMAIN + "}") String domain,
+            @Value("${osmosis.auth.domain:}") String domain,
             // Where a login with nowhere else to go lands (OSMOSIS_AUTH_HOME_URL); https://<domain>/
             // when unset.
             @Value("${osmosis.auth.home-url:}") String homeUrl,
@@ -62,7 +62,7 @@ public class Site {
     public String adminUrl() { return adminUrl; }
     public String authHost() { return authHost; }
     public String adminHost() { return adminHost; }
-    /** The admin dashboard's origin ({@code https://admin.example.test}): the only one its API accepts. */
+    /** The admin dashboard's origin ({@code https://admin.example.org}): the only one its API accepts. */
     public String adminOrigin() { return adminOrigin; }
 
     /** True when a request (by its forwarded host) is for the admin dashboard. */
@@ -104,19 +104,17 @@ public class Site {
         return (dot < 0 ? under : under.substring(0, dot)) + ":*";
     }
 
-    /** The name a person knows a service by, from its privilege prefix. */
+    /**
+     * The name a person knows a service by, from its privilege prefix: the app name the privileges
+     * list gives it, else the prefix with a capital ({@code notes} reads Notes).
+     */
     public static String appName(String required) {
         if (required == null) return "osmosis";
         String p = required.endsWith(":*") ? required.substring(0, required.length() - 2) : required;
         int colon = p.indexOf(':');
         if (colon >= 0) p = p.substring(0, colon);
-        return switch (p) {
-            case "home-control" -> "Home Control";
-            case "home" -> "Home";
-            case "session" -> "Sessions";
-            case "coder" -> "Coder";
-            case "admin" -> "Admin";
-            default -> p.isEmpty() ? "osmosis" : Character.toUpperCase(p.charAt(0)) + p.substring(1);
-        };
+        if (p.isEmpty()) return "osmosis";
+        String named = Privileges.appOf(p);
+        return named.isEmpty() ? Character.toUpperCase(p.charAt(0)) + p.substring(1) : named;
     }
 }

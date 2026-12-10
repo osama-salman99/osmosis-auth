@@ -115,7 +115,7 @@ class AccessForAWhileTest {
         store.setRole("visitor", "guest", Accounts.now() - 1);
         MvcResult r = mvc.perform(post("/login").header("CF-Connecting-IP", "192.0.2.40")
                         .param("username", "visitor").param("password", PW)
-                        .param("next", "https://home-control.example.test/"))
+                        .param("next", "https://notes.example.test/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Your access has ended")))
                 .andReturn();
@@ -127,7 +127,7 @@ class AccessForAWhileTest {
         store.setRole("visitor", "guest", Accounts.now() + 3600);
         MvcResult r = mvc.perform(post("/login").header("CF-Connecting-IP", "192.0.2.41")
                         .param("username", "visitor").param("password", PW)
-                        .param("next", "https://home-control.example.test/"))
+                        .param("next", "https://notes.example.test/"))
                 .andExpect(status().is3xxRedirection()).andReturn();
         assertTrue(Accounts.ssoSet(r) != null);
     }

@@ -10,7 +10,10 @@
      after 120 ms of quiet. -->
 <script>window.osmosisStartHold = Promise.resolve();</script>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
-<script src="https://example.test/osmosis-start.js?2"></script>
+<!-- The shared scripts come from the site's main domain: this page's address without its first part
+     (app.example.org loads them from example.org). The page works without them. -->
+<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
 <meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,11 +24,11 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <!-- Manrope, served from here: no visitor's address goes to Google, and nothing outside waits before the first paint. -->
 <link rel="preload" href="/fonts/manrope-v23-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" as="image" th:if="${goingToIcon}" th:href="${goingToIcon}" href="https://example.test/favicon.svg">
+<link rel="preload" as="image" th:if="${goingToIcon}" th:href="${goingToIcon}" href="/favicon.svg">
 <style>@font-face { font-family: 'Manrope'; src: url('/fonts/manrope-v23-latin.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }</style>
 <style th:fragment="glass-style">
   /* ── Atmosphere ─────────────────────────────────────────────────────────
-     The launcher at example.test is a field of coloured light with glass tiles
+     The launcher is a field of coloured light with glass tiles
      floating on it, one light per service. This is the door you get pushed
      through on the way to any of them, so it is the same room — same night,
      same Manrope, same glass — with one tile on it instead of seven, and the
@@ -393,7 +396,7 @@
     }
   }
 
-  /* Big monitors and TVs: the page grows as a whole to fill the screen. Under zoom,
+  /* Big monitors and TVs: the page grows as a whole to fill the screen . Under zoom,
      vw and vh still measure the real screen, so any size taken straight from them is divided by --z. */
   html { --z: 1; }
   @media (min-width: 1800px) and (min-height: 1000px) { html { zoom: 1.25; --z: 1.25; } }
@@ -409,7 +412,7 @@
 
 <div class="wrap">
   <header>
-    <img class="app" th:if="${goingToIcon}" th:src="${goingToIcon}" src="https://example.test/favicon.svg" alt="" width="48" height="48" onerror="this.remove()">
+    <img class="app" th:if="${goingToIcon}" th:src="${goingToIcon}" src="/favicon.svg" alt="" width="48" height="48" onerror="this.remove()">
     <h1 class="mark" th:text="${goingTo} != null ? 'Sign in to ' + ${goingTo} : 'Sign in'">Sign in</h1>
   </header>
 
@@ -563,8 +566,8 @@
      latest build, red if a newer build is running (stale cache). Like the
      page, it is white or dark to match the phone. -->
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
-<script src="https://example.test/osmosis-badge.js"></script>
-<script src="https://example.test/osmosis-fit.js" defer></script>
+<script>document.write('<script src="' + osmosisRoot + '/osmosis-badge.js"><\/script>');</script>
+<script>(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-fit.js'; s.defer = true; document.head.appendChild(s); })();</script>
 <script>
   // iOS Safari only applies :active (the pressed look) once some touch listener exists.
   document.addEventListener('touchstart', function () {}, { passive: true });

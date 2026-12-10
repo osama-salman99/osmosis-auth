@@ -27,8 +27,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * how a release could go unseen for hours.
  *
  * <p>The logo ({@code favicon.svg}) is asked for the same way by every page of this service ({@code ?v=v120}) and kept
- * for a year. The launcher (example.test) shows Admin's logo as its tile on every open and links it without a
- * release ({@code https://admin.example.test/favicon.svg}), so that address is used from the phone's copy at once
+ * for a year. The launcher (the bare domain) shows Admin's logo as its tile on every open and links it without a
+ * release ({@code https://admin.<domain>/favicon.svg}), so that address is used from the phone's copy at once
  * and checked again in the background ({@code stale-while-revalidate}), instead of fetched anew every few hours.
  *
  * <p>The pages themselves, the other icons and everything else keep the headers their own handlers give them.

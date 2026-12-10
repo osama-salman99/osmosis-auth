@@ -26,8 +26,6 @@ import javax.crypto.spec.SecretKeySpec;
 public final class SsoCookie {
 
     public static final String NAME = "osmosis_sso";
-    /** The domain the services live under when {@code osmosis.auth.domain} is not set. */
-    public static final String DEFAULT_DOMAIN = "example.test";
     public static final int MAX_AGE_SECONDS = 90 * 24 * 60 * 60;
 
     private SsoCookie() {}
@@ -36,14 +34,14 @@ public final class SsoCookie {
     // service behind the wall clears it on logout, so both must agree on its Domain.
 
     /**
-     * The configured site domain, tidied: trimmed, lower-cased, without a leading dot, and
-     * {@link #DEFAULT_DOMAIN} when blank (an empty {@code OSMOSIS_AUTH_DOMAIN=} line is a typo, not a
-     * request for no domain at all).
+     * The configured site domain, tidied: trimmed, lower-cased, without a leading dot. It must be set
+     * ({@code OSMOSIS_AUTH_DOMAIN}): a blank one stops the service rather than guess.
      */
     public static String siteDomain(String configured) {
         String d = configured == null ? "" : configured.trim().toLowerCase(Locale.ROOT);
         while (d.startsWith(".")) d = d.substring(1);
-        return d.isEmpty() ? DEFAULT_DOMAIN : d;
+        if (d.isEmpty()) throw new IllegalStateException("OSMOSIS_AUTH_DOMAIN is not set: the domain the apps live under");
+        return d;
     }
 
     /**

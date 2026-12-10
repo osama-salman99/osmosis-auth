@@ -191,9 +191,9 @@ class AdminDashboardTest {
                 .andExpect(jsonPath("$.users[?(@.username=='guestie')].role").value("guest"))
                 .andExpect(jsonPath("$.roles[?(@.name=='osmosis')].assignable").value(false))
                 .andExpect(jsonPath("$.roles[?(@.name=='guest')].assignable").value(true))
-                .andExpect(jsonPath("$.privileges.length()").value(Privileges.ALL.size()))
-                .andExpect(jsonPath("$.privileges[?(@.name=='home-control:lights')].app").value("Home Control"))
-                .andExpect(jsonPath("$.privileges[?(@.name=='home-control:lights')].roles[*]")
+                .andExpect(jsonPath("$.privileges.length()").value(Privileges.all().size()))
+                .andExpect(jsonPath("$.privileges[?(@.name=='notes:view')].app").value("Notes"))
+                .andExpect(jsonPath("$.privileges[?(@.name=='notes:view')].roles[*]")
                         .value(Matchers.contains("osmosis", "guest")))
                 .andExpect(jsonPath("$.privileges[?(@.name=='health:edit')].roles[*]").value(Matchers.contains("osmosis")))
                 .andExpect(jsonPath("$.privileges[?(@.name=='health:edit')].ownerOnly").value(true))
@@ -332,8 +332,8 @@ class AdminDashboardTest {
         mvc.perform(get("/verify").cookie(old)).andExpect(status().isFound());
         // A fresh sign-in, even in the same second, works again.
         MvcResult r = mvc.perform(post("/login").param("username", "guestie").param("password", PW)
-                        .param("next", "https://home-control.example.test/"))
-                .andExpect(redirectedUrl("https://home-control.example.test/")).andReturn();
+                        .param("next", "https://notes.example.test/"))
+                .andExpect(redirectedUrl("https://notes.example.test/")).andReturn();
         mvc.perform(get("/api/me").cookie(new Cookie(SsoCookie.NAME, Accounts.ssoSet(r))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.user").value("guestie"));
     }

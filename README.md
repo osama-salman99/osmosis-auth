@@ -31,10 +31,17 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
 - **Roles** give **privileges**, written `<app>:<what>`; `*` is everything and `<app>:*` is anything
   in that app.
 
+  The roles and the privileges they hand out live in two tables beside `users`: `privileges` (name,
+  the app's name as people know it, what it lets someone do, whether it reaches the whole server or
+  is the owner's alone, and its place in the list) and `roles` (name, its privileges separated by
+  commas, and its place). The dashboard hands roles out but never changes them: edit the tables
+  with SQL, and the service reads them again within a minute. A new database starts with a small
+  made-up set, the server's own apps and an example:
+
   | Role | Privileges | Who |
   |---|---|---|
-  | `osmosis` | `*` | The owner only. It can never be given to anyone. |
-  | `guest` | `home-control:lights` | Guests: the lights, nothing else. |
+  | `osmosis` | `*` | The owner only, always, whatever the tables say. It can never be given to anyone. |
+  | `guest` | `notes:view` | An example: visitors may read the notes, nothing else. |
 
 - **Which privilege a sign-in needs** comes from where it goes back to: `cart.<domain>/...` needs
   `cart:*`, `coder.<domain>` needs `coder:*`, and so on (the first part of the host name). The bare
@@ -57,7 +64,8 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
   sends it with Web Push (plain JDK, as the fleet's other apps do) to every phone that tapped
   "Turn on" in the Admin home-screen app (`/sw.js`, `/api/push/key`, `PUT /api/push/subscription`,
   owner only; phones and the signing key live in the `push_phones` and `push_key` tables). Until a
-  phone has, or when none can be reached, it goes through vps-health's `/notify` instead.
+  phone has, or when none can be reached, it goes to `OSMOSIS_AUTH_NOTIFY_URL` (such as Health's
+  `/notify`) when that is set.
 
 ## The admin dashboard
 
@@ -86,7 +94,7 @@ the request says.
 `GET /api/me` answers with the visitor's own name, role and privileges, nothing about anyone else:
 
 ```json
-{"user":"someone","owner":false,"role":"guest","privileges":["home-control:lights"]}
+{"user":"someone","owner":false,"role":"guest","privileges":["notes:view"]}
 ```
 
 Signed out, expired, signed out everywhere or removed: 401 with
@@ -104,14 +112,14 @@ See [`.env.example`](.env.example).
 | `SSO_SIGNING_KEY` | required | Signs the cookie. Any long random string (`openssl rand -hex 32`). The service refuses to start without it. |
 | `PASSWORD_PEPPER` | required | A secret mixed into every password before it is hashed, at least 32 bytes (`openssl rand -hex 32`). The service refuses to start without it. Never change it: every Argon2id hash, the owner's included, depends on it (see break-glass below). |
 | `ADMIN_PASSWORD_HASH` | required | The owner's password hash: Argon2id made by this service, or bcrypt (which is moved to Argon2id at the next correct sign-in, see `OSMOSIS_AUTH_PASSWORD_HASH_FILE`). Without it the owner can't sign in. |
-| `ADMIN_USERNAME` | | The owner's name. Default `admin`. |
+| `ADMIN_USERNAME` | required | The owner's name. The service refuses to start without it. |
 | `OSMOSIS_AUTH_DB_PASSWORD` | | The database password. The others: `OSMOSIS_AUTH_DB_URL` (default `jdbc:postgresql://localhost:5432/osmosis_auth`) and `OSMOSIS_AUTH_DB_USER` (default `osmosis_auth`). |
 | `OSMOSIS_AUTH_ADMIN_URL` | | The dashboard's address. Default `https://admin.<domain>/`. |
 | `OSMOSIS_AUTH_LANDING_ORIGIN` | | The one origin that may read `/api/me` from a browser. Default `https://<domain>`. |
-| `OSMOSIS_AUTH_NOTIFY_URL` | | Where a sign-up's notification is posted while no phone has turned on Admin's own. Default `http://127.0.0.1:8201/notify` (vps-health). |
+| `OSMOSIS_AUTH_NOTIFY_URL` | | Where a sign-up's notification is posted while no phone has turned on Admin's own. Unset: no such notification (e.g. `http://127.0.0.1:8201/notify` for Health's inbox). |
 | `OSMOSIS_AUTH_SIGNUP_PER_IP_PER_HOUR`, `OSMOSIS_AUTH_SIGNUP_PER_DAY`, `OSMOSIS_AUTH_SIGNUP_MAX_WAITING` | | The sign-up limits. Defaults 5, 30 and 50. |
 | `OSMOSIS_AUTH_HASH_WAIT` | | How long a password check waits for a free hashing slot before "Busy for a moment" (503). Default `5s`. |
-| `OSMOSIS_AUTH_DOMAIN` | | The domain the services live under. Default `example.test`. `localhost` (or an IP address) for everything on one machine: plain http is then allowed and the cookie is kept to that one host. |
+| `OSMOSIS_AUTH_DOMAIN` | required | The domain the services live under. The service refuses to start without it. `localhost` (or an IP address) for everything on one machine: plain http is then allowed and the cookie is kept to that one host. |
 | `OSMOSIS_AUTH_HOME_URL` | | Where a login with nowhere else to go lands. Default `https://<domain>/`. |
 | `OSMOSIS_AUTH_CLIENT_IP_HEADER` | | A header the proxy in front always overwrites with the visitor's real IP (`CF-Connecting-IP` behind Cloudflare). Used to throttle password guessing per visitor. Unset, the first `X-Forwarded-For` address is used. |
 | `OSMOSIS_AUTH_PASSWORD_HASH_FILE` | | The settings file that holds `ADMIN_PASSWORD_HASH`. When set, a correct owner sign-in with a bcrypt (or weaker Argon2id) hash saves a fresh Argon2id one there (same password; the old file is kept as `.bak-<time>`). Unset, the owner's hash is never changed. Other accounts' hashes are always upgraded in their database row. |

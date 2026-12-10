@@ -95,10 +95,10 @@ class SignupTest {
 
     @Test
     void theLoginPageLinksToTheSignUpPage() throws Exception {
-        mvc.perform(get("/").param("next", "https://home-control.example.test/"))
+        mvc.perform(get("/").param("next", "https://notes.example.test/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.matchesPattern(
-                        "(?s).*href=\"/signup\\?next=https(:|%3A)(//|%2F%2F)home-control\\.example\\.test.*")));
+                        "(?s).*href=\"/signup\\?next=https(:|%3A)(//|%2F%2F)notes\\.example\\.test.*")));
         mvc.perform(get("/signup"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Ask for access")));
@@ -106,10 +106,10 @@ class SignupTest {
 
     @Test
     void bothFormsCanShowTheirPasswordsAndNameWhereTheyLead() throws Exception {
-        mvc.perform(get("/").param("next", "https://home-control.example.test/"))
+        mvc.perform(get("/").param("next", "https://notes.example.test/"))
                 .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))
-                .andExpect(content().string(Matchers.containsString("Sign in to Home Control")))
-                .andExpect(content().string(Matchers.containsString("src=\"https://home-control.example.test/favicon.svg\"")))
+                .andExpect(content().string(Matchers.containsString("Sign in to Notes")))
+                .andExpect(content().string(Matchers.containsString("src=\"https://notes.example.test/favicon.svg\"")))
                 .andExpect(content().string(Matchers.containsString("data-busy=")));
         mvc.perform(get("/signup"))
                 .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))
@@ -151,7 +151,7 @@ class SignupTest {
                         .param("username", "mallory").param("password", pw).param("confirm", pw))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/signup").header("Sec-Fetch-Site", "same-site")
-                        .header("Origin", "https://home-control.example.test")
+                        .header("Origin", "https://notes.example.test")
                         .param("username", "mallory").param("password", pw).param("confirm", pw))
                 .andExpect(status().isForbidden());
         for (String origin : new String[] {"https://evil.example", "https://auth.example.test.evil.example", "null"}) {

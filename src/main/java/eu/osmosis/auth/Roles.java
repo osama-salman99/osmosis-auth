@@ -1,14 +1,15 @@
 package eu.osmosis.auth;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The roles, written down here and nowhere else: the dashboard can hand a role out but never change
- * what one reaches. A privilege is {@code <prefix>:<action>}, the prefix being the service's own
- * subdomain ({@code home-control:lights}).
+ * The roles, kept in the {@code roles} table ({@link Catalog}): the dashboard can hand a role out but
+ * never change what one reaches. A privilege is {@code <prefix>:<action>}, the prefix being the
+ * service's own subdomain ({@code notes:view}).
  */
 final class Roles {
 
@@ -18,30 +19,38 @@ final class Roles {
     /** Every privilege, including ones that do not exist yet. */
     static final String ALL = "*";
 
-    // Insertion order is the order the dashboard lists them in.
-    private static final Map<String, List<String>> PRIVILEGES = new LinkedHashMap<>();
-    static {
-        PRIVILEGES.put(OWNER, List.of(ALL));
-        PRIVILEGES.put("guest", List.of("home-control:lights"));
-        // The television's own account: it plays the videos on Stream and keeps its place in them, nothing else.
-        PRIVILEGES.put("tv", List.of("stream:view", "stream:watch"));
-    }
+    // Insertion order is the order the dashboard lists them in; the owner's first.
+    private static volatile Map<String, List<String>> privileges = Map.of(OWNER, List.of(ALL));
+    private static volatile boolean loaded;
 
     private Roles() {}
 
-    /** True for a role written down here. */
+    static void use(Map<String, List<String>> roles) {
+        Map<String, List<String>> m = new LinkedHashMap<>();
+        m.put(OWNER, List.of(ALL));
+        roles.forEach((k, v) -> { if (!OWNER.equals(k)) m.put(k, List.copyOf(v)); });
+        privileges = Collections.unmodifiableMap(m);
+        loaded = true;
+    }
+
+    /** True once the roles have been read. */
+    static boolean loaded() {
+        return loaded;
+    }
+
+    /** True for a role written down. */
     static boolean exists(String role) {
-        return role != null && PRIVILEGES.containsKey(role);
+        return role != null && privileges.containsKey(role);
     }
 
     /** What a role reaches; nothing for no role or one that is no longer written down. */
     static List<String> privileges(String role) {
-        return role == null ? List.of() : PRIVILEGES.getOrDefault(role, List.of());
+        return role == null ? List.of() : privileges.getOrDefault(role, List.of());
     }
 
     /** Every role with what it reaches, the owner's first. */
     static Map<String, List<String>> all() {
-        return java.util.Collections.unmodifiableMap(PRIVILEGES);
+        return privileges;
     }
 
     /**

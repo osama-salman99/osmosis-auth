@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class SsoCookieTest {
 
     // Pinned cross-language interop vector — the same (key, user, exp) mints this exact string in
-    // crawler-core, vps-health (Go) and server.py (Python). If it breaks, single sign-on breaks.
+    // auth-core, vps-health (Go) and server.py (Python). If it breaks, single sign-on breaks.
     private static final String KEY = "testkey123";
     private static final String USER = "owner";
     private static final long EXP = 9999999999L;

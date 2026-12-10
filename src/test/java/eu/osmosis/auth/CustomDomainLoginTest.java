@@ -54,8 +54,7 @@ class CustomDomainLoginTest {
                 .andExpect(model().attribute("goingToIcon", "https://app.example.org:8443/favicon.svg"));
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(">Sign in</h1>")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Example City"))));
+                .andExpect(content().string(containsString(">Sign in</h1>")));
     }
 
     @Test

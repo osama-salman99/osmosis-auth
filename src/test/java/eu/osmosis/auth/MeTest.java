@@ -75,7 +75,7 @@ class MeTest {
 
     @Test
     void aGuest() throws Exception {
-        assertEquals("{\"user\":\"guestie\",\"owner\":false,\"role\":\"guest\",\"privileges\":[\"home-control:lights\"]}",
+        assertEquals("{\"user\":\"guestie\",\"owner\":false,\"role\":\"guest\",\"privileges\":[\"notes:view\"]}",
                 me(Accounts.user("guestie"), 200));
     }
 
@@ -149,7 +149,7 @@ class MeTest {
     @Test
     void noOtherOriginMayReadIt() throws Exception {
         for (String origin : new String[] {"https://evil.example", "https://example.test.evil.example",
-                "http://example.test", "https://home-control.example.test", "https://evilexample.test", "null"}) {
+                "http://example.test", "https://notes.example.test", "https://evilexample.test", "null"}) {
             mvc.perform(get("/api/me").cookie(Accounts.owner()).header("Origin", origin))
                     .andExpect(header().doesNotExist("Access-Control-Allow-Origin"))
                     .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"))

@@ -35,7 +35,7 @@ public class UserStore {
             )""";
 
     /**
-     * Added 2026-11-18: when a role stops counting (epoch seconds), or null for no end. Added to a
+     * Added later: when a role stops counting (epoch seconds), or null for no end. Added to a
      * table that already has rows, so it has to allow nothing in it.
      */
     static final String ROLE_UNTIL = "ALTER TABLE users ADD COLUMN IF NOT EXISTS role_until bigint NULL";

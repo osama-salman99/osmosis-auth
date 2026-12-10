@@ -1,6 +1,7 @@
 package eu.osmosis.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
@@ -12,8 +13,10 @@ class SiteDomainTest {
 
     @Test
     void unsetOrBlankMeansThisFleetsOwnDomain() {
-        assertEquals("example.test", SsoCookie.siteDomain(null));
-        assertEquals("example.test", SsoCookie.siteDomain("  "));
+        // The domain must be set: a blank one stops the service rather than guess.
+        assertThrows(IllegalStateException.class, () -> SsoCookie.siteDomain(null));
+        assertThrows(IllegalStateException.class, () -> SsoCookie.siteDomain("  "));
+        assertThrows(IllegalStateException.class, () -> new Site("", "", "", ""));
     }
 
     @Test
@@ -23,7 +26,7 @@ class SiteDomainTest {
 
     @Test
     void theCookieIsSharedWithEveryHostUnderTheDomain() {
-        assertEquals("; Domain=.example.test", SsoCookie.domainAttribute(null));
+        assertEquals("; Domain=.example.test", SsoCookie.domainAttribute("example.test"));
         assertEquals("; Domain=.example.org", SsoCookie.domainAttribute("example.org"));
     }
 

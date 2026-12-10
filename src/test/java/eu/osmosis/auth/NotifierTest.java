@@ -29,11 +29,11 @@ class NotifierTest {
             "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-Ip", "Via", "Origin", "Sec-Fetch-Site");
 
     @Test
-    void defaultAddressIsHealthsInboxNotItsWalledMainPort() throws Exception {
+    void noAlertAddressUntilOneIsSet() throws Exception {
         Value v = Notifier.class.getConstructor(String.class, Site.class, WebPush.class)
                 .getParameters()[0].getAnnotation(Value.class);
         assertNotNull(v);
-        assertEquals("${osmosis.auth.notify-url:http://127.0.0.1:8201/notify}", v.value());
+        assertEquals("${osmosis.auth.notify-url:}", v.value());
     }
 
     @Test

@@ -64,7 +64,7 @@ class UserSignInTest {
 
     @Test
     void noRoleYetMeansWaitingAndNoCookie() throws Exception {
-        MvcResult r = signIn("192.0.2.1", "waiter", PW, "https://home-control.example.test/")
+        MvcResult r = signIn("192.0.2.1", "waiter", PW, "https://notes.example.test/")
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Waiting for the owner")))
                 .andReturn();
@@ -74,8 +74,8 @@ class UserSignInTest {
 
     @Test
     void aGuestGetsTheUsersCookieForHomeControl() throws Exception {
-        MvcResult r = signIn("192.0.2.2", "guestie", PW, "https://home-control.example.test/lights")
-                .andExpect(redirectedUrl("https://home-control.example.test/lights"))
+        MvcResult r = signIn("192.0.2.2", "guestie", PW, "https://notes.example.test/lights")
+                .andExpect(redirectedUrl("https://notes.example.test/lights"))
                 .andReturn();
         String header = Accounts.ssoHeader(r);
         assertNotNull(header);
@@ -119,8 +119,8 @@ class UserSignInTest {
 
     @Test
     void namesAreNotCaseSensitive() throws Exception {
-        signIn("192.0.2.5", "  GuestIE ", PW, "https://home-control.example.test/")
-                .andExpect(redirectedUrl("https://home-control.example.test/"));
+        signIn("192.0.2.5", "  GuestIE ", PW, "https://notes.example.test/")
+                .andExpect(redirectedUrl("https://notes.example.test/"));
     }
 
     @Test

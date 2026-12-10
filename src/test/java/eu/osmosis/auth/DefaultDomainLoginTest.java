@@ -18,8 +18,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * With no domain configured, the login behaves exactly as it always has for example.test — the
- * live fleet sets nothing, so this is what production does. Also the only test that starts the
+ * The login on the domain the tests configure (example.test). Also the only test that starts the
  * whole application.
  */
 @SpringBootTest

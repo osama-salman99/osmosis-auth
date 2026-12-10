@@ -211,7 +211,7 @@ public class AdminController {
         }
         // Every privilege there is, with the roles that hold it: the owner's covers them all.
         List<Map<String, Object>> privileges = new ArrayList<>();
-        for (Privileges.Privilege p : Privileges.ALL) {
+        for (Privileges.Privilege p : Privileges.all()) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("name", p.name());
             m.put("app", p.app());
@@ -353,14 +353,14 @@ public class AdminController {
         return action.equals("*") ? app : app + " " + action;
     }
 
-    private static void guard(HttpServletResponse response) {
+    private void guard(HttpServletResponse response) {
         // The owner's page: checked with the server before every reuse, and kept by the phone only, never by
         // Cloudflare. Not no-store, which bars the back/forward cache, so coming back to Admin reloaded it from
         // blank. Everything a signed-out visitor or anyone else gets (the sign-in redirect, 401, 403) stays no-store.
         response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-cache");
-        // Only the launcher (example.test) may show the admin page inside itself: on the phone it opens every app
+        // Only the launcher (the bare domain) may show the admin page inside itself: on the phone it opens every app
         // in a frame, as iOS would otherwise show the link in its in-app browser. No other site may frame it.
-        response.setHeader("Content-Security-Policy", "frame-ancestors 'self' https://example.test");
+        response.setHeader("Content-Security-Policy", "frame-ancestors 'self' https://" + site.domain());
         response.setHeader("Referrer-Policy", "same-origin");
     }
 

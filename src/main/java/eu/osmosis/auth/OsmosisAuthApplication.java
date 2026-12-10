@@ -4,7 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * The single sign-on login for example.test. It is the only service that checks the password; every
+ * The single sign-on login for every app under one domain. It is the only service that checks the password; every
  * other admin surface only validates the shared osmosis_sso cookie this mints.
  */
 @SpringBootApplication

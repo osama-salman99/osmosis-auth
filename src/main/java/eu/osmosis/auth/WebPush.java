@@ -61,7 +61,7 @@ public class WebPush {
     public WebPush(PushStore store, Site site) {
         this.store = store;
         // Who the push services may contact about this sender.
-        this.contact = site == null ? "https://admin.example.test" : site.adminOrigin();
+        this.contact = site == null ? "https://admin.example.org" : site.adminOrigin();
     }
 
     /** The public half of the signing key, as the page hands it to the phone when it signs up. Made on first use. */

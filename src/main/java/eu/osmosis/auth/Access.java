@@ -24,6 +24,9 @@ public class Access {
     public Access(@Value("${SSO_SIGNING_KEY:}") String ssoKey,
                   @Value("${app.admin.username:}") String owner,
                   UserStore store) {
+        if (owner == null || owner.isBlank()) {
+            throw new IllegalStateException("ADMIN_USERNAME is not set: the owner's login name");
+        }
         this.ssoKey = ssoKey;
         this.owner = owner;
         this.store = store;

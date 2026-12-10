@@ -32,7 +32,7 @@ import org.springframework.web.servlet.ModelAndView;
 
 /**
  * The login page: show a form, check the password, mint the shared osmosis_sso cookie for every
- * host under the domain (.example.test here), and bounce back to wherever the person was headed.
+ * host under the domain (.example.org, say), and bounce back to wherever the person was headed.
  *
  * <p>The owner (from the environment) gets the v1 cookie every service has always accepted, and
  * signs in with the user database down. Everyone else is a row in that database, gets a v2 cookie,
@@ -317,7 +317,7 @@ public class LoginController {
      * visitor's Cookie header) and for the landing page at the bare domain, the one other origin
      * allowed to read it from a browser.
      */
-    @CrossOrigin(origins = "${osmosis.auth.landing-origin:https://${osmosis.auth.domain:" + SsoCookie.DEFAULT_DOMAIN + "}}",
+    @CrossOrigin(origins = "${osmosis.auth.landing-origin:https://${osmosis.auth.domain}}",
             allowCredentials = "true", methods = RequestMethod.GET, maxAge = 600)
     @GetMapping(value = "/api/me", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
@@ -418,11 +418,6 @@ public class LoginController {
         model.addAttribute("app", Site.appName(required));
         model.addAttribute("signOutUrl", site.logoutUrl(dest));
         model.addAttribute("appsUrl", site.checkedNext(null));
-    }
-
-    /** {@link #safeNext(String, String, String)} for this fleet's own domain. */
-    static String safeNext(String next) {
-        return safeNext(next, SsoCookie.DEFAULT_DOMAIN, "");
     }
 
     // Only ever redirect back to our own domain — an unchecked `next` is an open redirect.
