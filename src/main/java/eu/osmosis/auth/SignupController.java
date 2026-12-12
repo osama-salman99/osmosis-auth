@@ -77,8 +77,6 @@ public class SignupController {
         if (!UserNames.wellFormed(name)) return refuse(response, model, 400, "name");
         if (!UserNames.passwordAcceptable(password)) return refuse(response, model, 400, "password");
         if (!password.equals(confirm)) return refuse(response, model, 400, "confirm");
-        // A reserved name reads exactly like a taken one.
-        if (UserNames.reserved(name, owner)) return refuse(response, model, 409, "taken");
 
         String ip = clientIp.of(request);
         if (!throttle.tryAttempt(ip)) {
@@ -89,7 +87,10 @@ public class SignupController {
         try {
             if (store.countWaiting() >= maxWaiting) return refuse(response, model, 429, "full");
             String hash = passwords.encode(password);
-            if (!store.create(name, hash, Instant.now().getEpochSecond())) {
+            // A reserved name (the owner's among them) reads exactly like a taken one: it is only
+            // refused here, after the hourly limit and a full hash, so its answer comes as slowly
+            // and as rarely as any other name's and cannot be used to find the owner's login name.
+            if (UserNames.reserved(name, owner) || !store.create(name, hash, Instant.now().getEpochSecond())) {
                 return refuse(response, model, 409, "taken");
             }
         } catch (Passwords.Busy e) {

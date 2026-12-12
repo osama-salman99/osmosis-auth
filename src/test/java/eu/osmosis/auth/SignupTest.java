@@ -68,7 +68,8 @@ class SignupTest {
     MockMvc mvc;
     @Autowired
     UserStore store;
-    @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswords")
+    // A busy hash gives up after 200 ms, for the test that holds both slots.
+    @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswordsQuickBusy")
     Passwords passwords;
 
     @BeforeEach
@@ -173,15 +174,41 @@ class SignupTest {
         mvc.perform(signup(ip, "bob", "x".repeat(129), "x".repeat(129))).andExpect(status().isBadRequest());
         mvc.perform(signup(ip, "bob", "a long enough password", "a different one"))
                 .andExpect(status().isBadRequest());
-        // Reserved names and the owner's own read as taken.
+        // Reserved names and the owner's own read as taken (each from its own address: they count
+        // against the hourly limit like any other name).
+        int n = 10;
         for (String reserved : new String[] {"admin", "osmosis", "root", "guest", TestLogin.USERNAME, "TESTER"}) {
-            mvc.perform(signup(ip, reserved)).andExpect(status().isConflict());
+            mvc.perform(signup("192.0.2." + n++, reserved)).andExpect(status().isConflict());
         }
         assertTrue(store.all().isEmpty(), "nothing was stored");
 
         mvc.perform(signup(ip, "a.b_c-9")).andExpect(status().isOk());
         mvc.perform(signup("192.0.2.3", "A.B_C-9")).andExpect(status().isConflict());
         assertEquals(1, store.all().size());
+    }
+
+    @Test
+    void theOwnersNameCountsAgainstTheHourlyLimitLikeATakenName() throws Exception {
+        // Answered at once and without limit, a 409 on a name missing from the public reserved list
+        // would give the owner's login name away to anyone trying names.
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(signup("192.0.2.40", TestLogin.USERNAME)).andExpect(status().isConflict());
+        }
+        mvc.perform(signup("192.0.2.40", TestLogin.USERNAME)).andExpect(status().isTooManyRequests());
+        mvc.perform(signup("192.0.2.40", "someone-new")).andExpect(status().isTooManyRequests());
+        assertTrue(store.all().isEmpty(), "nothing was stored");
+    }
+
+    @Test
+    void theOwnersNamePaysTheFullHashLikeATakenName() throws Exception {
+        // With both hash slots held, a name that is hashed waits and is turned away as busy; one
+        // answered before the hash would still come back as taken, at once.
+        passwords.holdAllSlots();
+        try {
+            mvc.perform(signup("192.0.2.41", TestLogin.USERNAME)).andExpect(status().isServiceUnavailable());
+        } finally {
+            passwords.releaseAllSlots();
+        }
     }
 
     @Test
