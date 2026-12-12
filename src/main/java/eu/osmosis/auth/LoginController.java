@@ -256,10 +256,13 @@ public class LoginController {
         if (!ok) {
             throttle.recordFailure(ip);
             if (!knownDevice) accountThrottle.recordFailure(accountKey);
-            // The endpoint is public: log failed attempts (never the password) so a brute-force
-            // can be noticed. clientIp is the real visitor; remoteAddr only the proxy hop.
-            log.warn("Failed login attempt: username='{}' clientIp={} remoteAddr={} knownDevice={}",
-                    logSafe(username), logSafe(ip), request.getRemoteAddr(), knownDevice);
+            // The endpoint is public: log failed attempts so a brute-force can be noticed, but never
+            // what was typed -- a password typed into the name field would land in the journal. Only
+            // which account it was for: the owner, a real account (by its stored name), or none.
+            // clientIp is the real visitor; remoteAddr only the proxy hop.
+            log.warn("Failed login attempt: account={} clientIp={} remoteAddr={} knownDevice={}",
+                    ownerAttempt ? "owner" : row != null ? logSafe(row.username()) : "unknown",
+                    logSafe(ip), request.getRemoteAddr(), knownDevice);
             sleepQuietly(failedLoginDelayMs);
             return "redirect:/?error=1&next=" + urlEncode(dest);
         }
