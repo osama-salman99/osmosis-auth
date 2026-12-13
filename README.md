@@ -7,12 +7,24 @@ that cookie with the auth-core library, which also sends a visitor here when the
 There is one **owner**, set in the environment, who can reach everything. Anyone else can ask for an
 account; it opens nothing until the owner gives it a **role** on the admin dashboard.
 
+## What it does
+
+- One login page and one cookie for every service under a domain.
+- Sign-up for others, with an admin dashboard where the owner hands out roles, for good or for a while.
+- Answers the services' question "who is this cookie, and what may they do?" (`/api/me`).
+- Guards sites that cannot check the cookie themselves, through the proxy (`/verify`).
+- Slows password guessing per address and per account.
+
 ## How it fits together
 
 - The login runs at `auth.<your domain>` (say `auth.example.org`), the services at other hosts under
   the same domain (`app.example.org`, ...).
-- Every one of them gets the **same `SSO_SIGNING_KEY`**. The cookie is signed with it, so a service
-  with a different key turns every login away.
+- It is a Spring Boot service (Java 25) with server-made pages; other accounts, roles and phone
+  sign-ups are kept in PostgreSQL, the owner in the environment.
+- Only this service holds **`SSO_SIGNING_KEY`**, which signs the cookie. The services hold no key: they
+  ask this service about every cookie with `GET /api/me`. auth-core asks at `http://127.0.0.1:8209/api/me`
+  by default, a local-only port of your reverse proxy that passes to this service; or set
+  `OSMOSIS_AUTH_LOOKUP_URL` in each service to this service's own address (`http://127.0.0.1:8210/api/me`).
 - Every one of them gets the **same domain**: `OSMOSIS_AUTH_DOMAIN` here and in each service.
 - The admin dashboard is this same service, reached at `admin.<your domain>`. Requests are told apart
   by the host asked for: the admin host serves only the dashboard and its icons, and the login host
@@ -61,11 +73,11 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
   this page (`Origin` / `Sec-Fetch-Site`).
 - A sign-up sets no cookie and shows the waiting page. The owner gets a notification from Admin
   itself saying that someone is waiting; a tap opens the dashboard. It never names anyone. Admin
-  sends it with Web Push (plain JDK, as the fleet's other apps do) to every phone that tapped
+  sends it with Web Push (plain JDK) to every phone that tapped
   "Turn on" in the Admin home-screen app (`/sw.js`, `/api/push/key`, `PUT /api/push/subscription`,
   owner only; phones and the signing key live in the `push_phones` and `push_key` tables). Until a
-  phone has, or when none can be reached, it goes to `OSMOSIS_AUTH_NOTIFY_URL` (such as Health's
-  `/notify`) when that is set.
+  phone has, or when none can be reached, it goes to `OSMOSIS_AUTH_NOTIFY_URL` (a notification
+  inbox of your own, say) when that is set.
 
 ## The admin dashboard
 
@@ -116,7 +128,7 @@ See [`.env.example`](.env.example).
 | `OSMOSIS_AUTH_DB_PASSWORD` | | The database password. The others: `OSMOSIS_AUTH_DB_URL` (default `jdbc:postgresql://localhost:5432/osmosis_auth`) and `OSMOSIS_AUTH_DB_USER` (default `osmosis_auth`). |
 | `OSMOSIS_AUTH_ADMIN_URL` | | The dashboard's address. Default `https://admin.<domain>/`. |
 | `OSMOSIS_AUTH_LANDING_ORIGIN` | | The one origin that may read `/api/me` from a browser. Default `https://<domain>`. |
-| `OSMOSIS_AUTH_NOTIFY_URL` | | Where a sign-up's notification is posted while no phone has turned on Admin's own. Unset: no such notification (e.g. `http://127.0.0.1:8201/notify` for Health's inbox). |
+| `OSMOSIS_AUTH_NOTIFY_URL` | | Where a sign-up's notification is posted while no phone has turned on Admin's own. Unset: no such notification (e.g. `http://127.0.0.1:8201/notify`). |
 | `OSMOSIS_AUTH_SIGNUP_PER_IP_PER_HOUR`, `OSMOSIS_AUTH_SIGNUP_PER_DAY`, `OSMOSIS_AUTH_SIGNUP_MAX_WAITING` | | The sign-up limits. Defaults 5, 30 and 50. |
 | `OSMOSIS_AUTH_HASH_WAIT` | | How long a password check waits for a free hashing slot before "Busy for a moment" (503). Default `5s`. |
 | `OSMOSIS_AUTH_DOMAIN` | required | The domain the services live under. The service refuses to start without it. `localhost` (or an IP address) for everything on one machine: plain http is then allowed and the cookie is kept to that one host. |
@@ -189,13 +201,14 @@ the box; with nginx, `proxy_set_header X-Forwarded-For $remote_addr;`. With no p
 ### Everything on one machine
 
 Run the login and the services on `localhost` on different ports. Set `OSMOSIS_AUTH_DOMAIN=localhost`
-here and in every service, point the services at the login with `OSMOSIS_AUTH_URL=http://localhost:8210/`,
+here and in every service, point the services at the login with `OSMOSIS_AUTH_URL=http://localhost:8210/` and
+`OSMOSIS_AUTH_LOOKUP_URL=http://localhost:8210/api/me`,
 and set `OSMOSIS_AUTH_HOME_URL` to the service to land on. Browsers send a localhost cookie to every
 port, so one login covers all of them.
 
 ## Sites with no app of their own
 
-A site that can't check the cookie itself (Coder here) has the proxy ask the login first. `GET /verify`
+A site that can't check the cookie itself (a web code editor such as Coder, say) has the proxy ask the login first. `GET /verify`
 answers 204 when the visitor's cookie is good **and holds `coder:*`** (in practice: the owner). A
 visitor who isn't signed in gets a redirect to the login page that comes back to the page they asked
 for; one who is signed in without that privilege gets "No access" (403). With Caddy:
@@ -225,3 +238,7 @@ two kinds, and each counts for one kind of account only:
 A cookie also stops counting when the account is removed or signed out everywhere (its issue time,
 expiry minus 90 days, is then too old). auth-core checks exactly this, and any other service can too;
 `SsoCookieTest` pins test vectors that every implementation must reproduce byte for byte.
+
+## Licence
+
+MIT, see LICENSE.
