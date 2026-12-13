@@ -5,6 +5,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The roles, kept in the {@code roles} table ({@link Catalog}): the dashboard can hand a role out but
@@ -22,15 +24,34 @@ final class Roles {
     // Insertion order is the order the dashboard lists them in; the owner's first.
     private static volatile Map<String, List<String>> privileges = Map.of(OWNER, List.of(ALL));
     private static volatile boolean loaded;
+    private static final Logger log = LoggerFactory.getLogger(Roles.class);
 
     private Roles() {}
 
     static void use(Map<String, List<String>> roles) {
         Map<String, List<String>> m = new LinkedHashMap<>();
         m.put(OWNER, List.of(ALL));
-        roles.forEach((k, v) -> { if (!OWNER.equals(k)) m.put(k, List.copyOf(v)); });
+        roles.forEach((k, v) -> { if (!OWNER.equals(k)) m.put(k, handOut(k, v)); });
         privileges = Collections.unmodifiableMap(m);
         loaded = true;
+    }
+
+    /**
+     * What a role other than the owner's may really hold: only privileges on the list that neither
+     * reach the whole server nor belong to the owner alone. A wrong row in the roles table (a
+     * {@code *}, a wildcard, a name nobody declared, {@code session:control}) is dropped, never used.
+     */
+    private static List<String> handOut(String role, List<String> asked) {
+        List<String> kept = new java.util.ArrayList<>();
+        for (String p : asked) {
+            Privileges.Privilege known = Privileges.find(p);
+            if (known != null && !known.wholeServer() && !known.ownerOnly()) {
+                kept.add(p);
+            } else {
+                log.warn("Role {} may not hold {}; ignoring it", role, p);
+            }
+        }
+        return List.copyOf(kept);
     }
 
     /** True once the roles have been read. */

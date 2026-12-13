@@ -30,6 +30,14 @@ final class Privileges {
         all = List.copyOf(privileges);
     }
 
+    /** The listed privilege called {@code name}, or null. */
+    static Privilege find(String name) {
+        for (Privilege p : all) {
+            if (p.name().equals(name)) return p;
+        }
+        return null;
+    }
+
     /** True when {@code name} is on the list. */
     static boolean known(String name) {
         return all.stream().anyMatch(p -> p.name().equals(name));

@@ -45,6 +45,21 @@ class RolesTest {
     }
 
     @Test
+    void aRoleRowCannotHandOutMoreThanItMay() {
+        try {
+            var listed = new java.util.ArrayList<>(Privileges.all());
+            listed.add(new Privileges.Privilege("session:control", "Sessions", "control", true, false));
+            listed.add(new Privileges.Privilege("admin:users", "Admin", "users", false, true));
+            Catalog.use(listed, java.util.Map.of("guest",
+                    List.of("*", "notes:*", "session:control", "admin:users", "made-up:view", "notes:view")));
+            assertEquals(List.of("notes:view"), Roles.privileges("guest"));
+            assertEquals(List.of("*"), Roles.privileges("osmosis"));
+        } finally {
+            Catalog.useStarter();
+        }
+    }
+
+    @Test
     void whatCoversWhat() {
         List<String> guest = Roles.privileges("guest");
         assertTrue(Roles.has(List.of("*"), "coder:*"));
