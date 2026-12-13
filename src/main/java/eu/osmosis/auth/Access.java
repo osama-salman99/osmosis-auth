@@ -7,9 +7,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Who a cookie belongs to and what they may reach. No cookie someone signed out with counts. The owner
- * needs nothing else; anyone else must still have an account, and the cookie must be newer than the
- * account's last "sign out everywhere".
+ * Who a cookie belongs to and what they may reach. No cookie someone signed out with counts, and no cookie
+ * older than its account's last "sign out everywhere" (the owner's kept in a file, anyone else's in the
+ * database). The owner needs nothing else; anyone else must still have an account.
  */
 @Component
 public class Access {
@@ -21,10 +21,11 @@ public class Access {
     private final String owner;
     private final UserStore store;
     private final SignedOutCookies signedOut;
+    private final OwnerSignOut ownerSignOut;
 
     public Access(@Value("${SSO_SIGNING_KEY:}") String ssoKey,
                   @Value("${app.admin.username:}") String owner,
-                  UserStore store, SignedOutCookies signedOut) {
+                  UserStore store, SignedOutCookies signedOut, OwnerSignOut ownerSignOut) {
         if (owner == null || owner.isBlank()) {
             throw new IllegalStateException("ADMIN_USERNAME is not set: the owner's login name");
         }
@@ -32,15 +33,18 @@ public class Access {
         this.owner = owner;
         this.store = store;
         this.signedOut = signedOut;
+        this.ownerSignOut = ownerSignOut;
     }
 
     /**
-     * The cookie's identity by its signature, or null; also null for a cookie someone signed out with.
-     * Never touches the database.
+     * The cookie's identity by its signature, or null; also null for a cookie someone signed out with, and
+     * for an owner cookie from before the owner's last "sign out everywhere". Never touches the database.
      */
     public SsoCookie.Identity identity(String cookie) {
         SsoCookie.Identity id = SsoCookie.validate(ssoKey, owner, cookie, Instant.now().getEpochSecond());
-        return id == null || signedOut.contains(cookie) ? null : id;
+        if (id == null || signedOut.contains(cookie)) return null;
+        if (id.owner() && id.issuedAt() <= ownerSignOut.cutoff()) return null;
+        return id;
     }
 
     /** Signing out: the cookie, if it is a real one, stops signing anyone in everywhere, not only here. */

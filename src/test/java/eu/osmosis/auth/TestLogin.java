@@ -48,6 +48,17 @@ final class TestLogin {
         r.add("spring.datasource.password", () -> "");
         // Never a real push from a test: nothing listens on the discard port.
         r.add("osmosis.auth.notify-url", () -> "http://127.0.0.1:9/notify");
+        // Each test context its own owner sign-out file, never the real one.
+        String cutoff = ownerSignOutFile();
+        r.add("osmosis.auth.owner-sign-out-file", () -> cutoff);
+    }
+
+    static String ownerSignOutFile() {
+        try {
+            return java.nio.file.Files.createTempDirectory("owner-sign-out").resolve("owner-signed-out-before").toString();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** As {@link #register}, but the user database is a PostgreSQL address nothing listens on. */

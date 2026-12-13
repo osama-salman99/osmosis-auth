@@ -51,6 +51,13 @@ public final class SsoCookie {
      * that, and a cookie without one is already sent to every port on the same host, which is all a
      * local setup needs.
      */
+    /** The Set-Cookie header value that hands out {@code value} as the shared cookie. */
+    static String setCookieHeader(String value, int maxAge, String siteDomain, boolean secure) {
+        String c = NAME + "=" + value + domainAttribute(siteDomain)
+                + "; Path=/; Max-Age=" + maxAge + "; HttpOnly; SameSite=Lax";
+        return secure ? c + "; Secure" : c;
+    }
+
     public static String domainAttribute(String domain) {
         String d = siteDomain(domain);
         return isHostOnly(d) ? "" : "; Domain=." + d;

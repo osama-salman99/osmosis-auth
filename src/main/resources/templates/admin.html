@@ -321,7 +321,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .edit.sliding { overflow: hidden; }
 
   /* Sign out: a rare action, so it sits at the end of the accounts, not in the header's corner. */
-  .leave { margin-top: 28px; }
+  .leave { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; }
   .leave .btn { width: 100%; justify-content: flex-start; padding: 0 var(--x); }
 
   /* What a change did, said once at the bottom for a moment. */
@@ -527,6 +527,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
       <span>Sign out</span>
     </a>
+    <button class="btn" id="signout-others" type="button" title="Every other device signs in again; this one stays">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"></rect><path d="M11 18h2"></path></svg>
+      <span>Sign out other devices</span>
+    </button>
   </div>
   </div>
 
@@ -785,6 +789,21 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   var signOut = document.getElementById('signout');
   twoStep(signOut, 'Sign out?', function () { location.href = signOut.href; });
   signOut.addEventListener('click', function (e) { e.preventDefault(); }, true);
+
+  // A lost phone: every other device's sign-in ends, this one gets a fresh cookie (and the token that goes with it).
+  var others = document.getElementById('signout-others');
+  var othersFace = Array.prototype.slice.call(others.childNodes);
+  twoStep(others, 'Sign out others?', function () {
+    others.disabled = true;
+    call('POST', '/api/owner/sign-out-others').then(function (res) {
+      others.disabled = false;
+      if (res.status !== 200) { failed(res); return; }
+      if (res.body.csrf) csrf = res.body.csrf;
+      say('');
+      others.classList.add('done'); others.replaceChildren(icon(CHECK), el('span', null, 'Others signed out'));
+      setTimeout(function () { others.classList.remove('done'); others.replaceChildren.apply(others, othersFace); }, 2400);
+    }).catch(function () { others.disabled = false; say(UNSAVED); });
+  });
 
   // Invite: the phone's share sheet with the sign-up link, or the link copied where there is none.
   var invite = document.getElementById('invite');

@@ -98,7 +98,14 @@ Signing out (`/logout`) ends that sign-in on the server too: the cookie is liste
 it would have run out) in the `signed_out_cookies` table, and the login refuses it from then on, the
 owner's included, so a copy of it left anywhere is worth nothing. Other devices stay signed in.
 
-The owner's own row is shown but has no actions. Behind it is a small JSON API on the admin host:
+The owner's own row is shown but has no actions. Below the list, next to **Sign out**, the owner has
+**Sign out other devices** (it asks once more): every owner cookie handed out before stops working, a
+lost phone's included, and the device that asked gets a fresh one so it stays signed in. The moment is
+kept in a small file (`OSMOSIS_AUTH_OWNER_SIGN_OUT_FILE`), not the database, so the owner still signs in,
+and a lost device still stays out, while the database is down; deleting the file undoes it. Its API is
+`POST /api/owner/sign-out-others`, which answers with the page's new `csrf` token.
+
+Behind it is a small JSON API on the admin host:
 `GET /api/users`, `POST /api/users/<name>/role` with `{"role": "guest"}` (or `null` to take it
 away; add `"days": 7`, 1 to 366, to end it that many days from now), `POST /api/users/<name>/sign-out` and `DELETE /api/users/<name>`. A change is accepted only
 from the dashboard itself: the request's `Origin` must be the admin host and it must carry the
@@ -134,6 +141,7 @@ See [`.env.example`](.env.example).
 | `OSMOSIS_AUTH_LANDING_ORIGIN` | | The one origin that may read `/api/me` from a browser. Default `https://<domain>`. |
 | `OSMOSIS_AUTH_NOTIFY_URL` | | Where a sign-up's notification is posted while no phone has turned on Admin's own. Unset: no such notification (e.g. `http://127.0.0.1:8201/notify`). |
 | `OSMOSIS_AUTH_SIGNUP_PER_IP_PER_HOUR`, `OSMOSIS_AUTH_SIGNUP_PER_DAY`, `OSMOSIS_AUTH_SIGNUP_MAX_WAITING` | | The sign-up limits. Defaults 5, 30 and 50. |
+| `OSMOSIS_AUTH_OWNER_SIGN_OUT_FILE` | | Where the owner's "sign out other devices" moment is kept. Default `/var/lib/osmosis-auth/owner-signed-out-before`; its folder is made readable by the service's user only. |
 | `OSMOSIS_AUTH_HASH_WAIT` | | How long a password check waits for a free hashing slot before "Busy for a moment" (503). Default `5s`. |
 | `OSMOSIS_AUTH_DOMAIN` | required | The domain the services live under. The service refuses to start without it. `localhost` (or an IP address) for everything on one machine: plain http is then allowed and the cookie is kept to that one host. |
 | `OSMOSIS_AUTH_HOME_URL` | | Where a login with nowhere else to go lands. Default `https://<domain>/`. |

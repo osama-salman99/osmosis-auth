@@ -61,11 +61,12 @@ public class AdminController {
     private final WebPush push;
     private final PushStore phones;
     private final AccountThrottle throttle;
+    private final OwnerSignOut ownerSignOut;
 
     public AdminController(@Value("${SSO_SIGNING_KEY:}") String ssoKey,
                            @Value("${app.admin.username:}") String owner,
                            Site site, Access access, UserStore store, WebPush push, PushStore phones,
-                           AccountThrottle throttle) {
+                           AccountThrottle throttle, OwnerSignOut ownerSignOut) {
         this.ssoKey = ssoKey;
         this.owner = owner;
         this.site = site;
@@ -74,6 +75,7 @@ public class AdminController {
         this.push = push;
         this.phones = phones;
         this.throttle = throttle;
+        this.ownerSignOut = ownerSignOut;
     }
 
     // Wrong passwords new devices tried at an account this hour, and whether that has locked new
@@ -283,6 +285,34 @@ public class AdminController {
         }
         log.info("Owner signed an account out everywhere");
         return json(200, Map.of("ok", true));
+    }
+
+    /**
+     * The owner's own "sign out everywhere": every owner cookie made before now stops working on every
+     * device (a lost phone included), and this device gets a fresh one so it stays signed in. The page's
+     * token belongs to the old cookie, so the new one comes back with it.
+     */
+    @PostMapping(value = "/api/owner/sign-out-others", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> signOutOtherDevices(@CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                                                 HttpServletRequest request) {
+        ResponseEntity<?> refused = changeAllowed(cookie, request, null);
+        if (refused != null) return refused;
+        long now = Instant.now().getEpochSecond();
+        try {
+            ownerSignOut.signOutEverywhere(now);
+        } catch (java.io.IOException e) {
+            log.warn("Owner sign-out everywhere not saved ({})", e.getClass().getSimpleName());
+            return json(503, Map.of("error", "unavailable"));
+        }
+        long exp = now + SsoCookie.MAX_AGE_SECONDS;
+        String fresh = SsoCookie.mint(ssoKey, owner, exp);
+        while (access.signedOut(fresh)) fresh = SsoCookie.mint(ssoKey, owner, ++exp);
+        log.info("Owner signed their other devices out");
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header(HttpHeaders.SET_COOKIE,
+                        SsoCookie.setCookieHeader(fresh, SsoCookie.MAX_AGE_SECONDS, site.domain(), request.isSecure()))
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("ok", true, "csrf", csrfToken(fresh)));
     }
 
     @DeleteMapping(value = "/api/users/{name}", produces = MediaType.APPLICATION_JSON_VALUE)

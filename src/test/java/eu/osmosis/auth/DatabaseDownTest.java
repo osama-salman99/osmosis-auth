@@ -39,6 +39,8 @@ class DatabaseDownTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    AdminController admin;
 
     @Test
     void theOwnerSignsInAndReachesEverything() throws Exception {
@@ -58,6 +60,22 @@ class DatabaseDownTest {
         mvc.perform(AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.owner()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Waiting for approval")));
+    }
+
+    /** The owner's "sign out other devices" lives in a file, so a lost phone is shut out even now. */
+    @Test
+    void theOwnerCanStillSignOutOtherDevices() throws Exception {
+        jakarta.servlet.http.Cookie lost = OwnerSignOutEverywhereTest.ownerFrom(60);
+        jakarta.servlet.http.Cookie here = OwnerSignOutEverywhereTest.ownerFrom(30);
+        MvcResult r = mvc.perform(post("/api/owner/sign-out-others")
+                        .header("X-Forwarded-Proto", "https").header("X-Forwarded-Host", AdminDashboardTest.ADMIN)
+                        .header("Origin", AdminDashboardTest.ADMIN_ORIGIN)
+                        .header(AdminController.CSRF_HEADER, admin.csrfToken(here.getValue()))
+                        .cookie(here))
+                .andExpect(status().isOk()).andReturn();
+        mvc.perform(get("/api/me").cookie(lost)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").cookie(new jakarta.servlet.http.Cookie(SsoCookie.NAME, Accounts.ssoSet(r))))
+                .andExpect(status().isOk());
     }
 
     @Test

@@ -459,11 +459,7 @@ public class LoginController {
     }
 
     private String setCookieHeader(String value, int maxAge, HttpServletRequest req) {
-        String c = SsoCookie.NAME + "=" + value
-                + SsoCookie.domainAttribute(site.domain())
-                + "; Path=/; Max-Age=" + maxAge
-                + "; HttpOnly; SameSite=Lax";
-        return req.isSecure() ? c + "; Secure" : c;
+        return SsoCookie.setCookieHeader(value, maxAge, site.domain(), req.isSecure());
     }
 
     // Host-only (no Domain): only this login page ever needs to read it.
