@@ -272,8 +272,10 @@ public class LoginController {
         if (ownerAttempt) {
             upgradeOwnerHash(password);
             long exp = now + SsoCookie.MAX_AGE_SECONDS;
-            response.addHeader("Set-Cookie", setCookieHeader(
-                    SsoCookie.mint(ssoKey, adminUsername, exp), SsoCookie.MAX_AGE_SECONDS, request));
+            String fresh = SsoCookie.mint(ssoKey, adminUsername, exp);
+            // Signed out and back in within the same second: the same cookie again would be refused.
+            while (access.signedOut(fresh)) fresh = SsoCookie.mint(ssoKey, adminUsername, ++exp);
+            response.addHeader("Set-Cookie", setCookieHeader(fresh, SsoCookie.MAX_AGE_SECONDS, request));
             response.addHeader("Set-Cookie", deviceCookieHeader(KnownDevice.NAME,
                     KnownDevice.mint(ssoKey, now + KnownDevice.MAX_AGE_SECONDS), request));
             return "redirect:" + dest;
@@ -296,8 +298,9 @@ public class LoginController {
         // Issued strictly after the last "sign out everywhere", even within the same second.
         long iat = Math.max(now, row.sessionsValidAfter() + 1);
         long exp = iat + SsoCookie.MAX_AGE_SECONDS;
-        response.addHeader("Set-Cookie", setCookieHeader(
-                SsoCookie.mintUser(ssoKey, name, exp), SsoCookie.MAX_AGE_SECONDS, request));
+        String fresh = SsoCookie.mintUser(ssoKey, name, exp);
+        while (access.signedOut(fresh)) fresh = SsoCookie.mintUser(ssoKey, name, ++exp);
+        response.addHeader("Set-Cookie", setCookieHeader(fresh, SsoCookie.MAX_AGE_SECONDS, request));
         response.addHeader("Set-Cookie", deviceCookieHeader(KnownDevice.USER_NAME,
                 KnownDevice.mintFor(ssoKey, name, now + KnownDevice.MAX_AGE_SECONDS), request));
         try {
@@ -308,9 +311,15 @@ public class LoginController {
         return "redirect:" + dest;
     }
 
+    /**
+     * Signing out: the cookie stops working on the server too (every app asks here who a cookie is), then
+     * the browser forgets it. A copy of the cookie kept anywhere else is worth nothing from now on.
+     */
     @GetMapping("/logout")
     public String logout(@RequestParam(required = false) String next,
+                         @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
                          HttpServletRequest request, HttpServletResponse response) {
+        access.signOut(cookie);
         response.addHeader("Set-Cookie", setCookieHeader("", 0, request));
         return "redirect:/?next=" + urlEncode(site.checkedNext(next));
     }

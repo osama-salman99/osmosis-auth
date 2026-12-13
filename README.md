@@ -94,6 +94,10 @@ when it last signed in, and lets the owner:
 Here each change counts at once; the services keep the login's answer for up to 15 seconds, so a
 role taken away or a sign-out reaches them within that.
 
+Signing out (`/logout`) ends that sign-in on the server too: the cookie is listed (only its SHA-256, until
+it would have run out) in the `signed_out_cookies` table, and the login refuses it from then on, the
+owner's included, so a copy of it left anywhere is worth nothing. Other devices stay signed in.
+
 The owner's own row is shown but has no actions. Behind it is a small JSON API on the admin host:
 `GET /api/users`, `POST /api/users/<name>/role` with `{"role": "guest"}` (or `null` to take it
 away; add `"days": 7`, 1 to 366, to end it that many days from now), `POST /api/users/<name>/sign-out` and `DELETE /api/users/<name>`. A change is accepted only

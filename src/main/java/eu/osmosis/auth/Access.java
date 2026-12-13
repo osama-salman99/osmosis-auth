@@ -7,9 +7,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Who a cookie belongs to and what they may reach. The owner needs nothing but the cookie; anyone
- * else must still have an account, and the cookie must be newer than the account's last "sign out
- * everywhere".
+ * Who a cookie belongs to and what they may reach. No cookie someone signed out with counts. The owner
+ * needs nothing else; anyone else must still have an account, and the cookie must be newer than the
+ * account's last "sign out everywhere".
  */
 @Component
 public class Access {
@@ -20,21 +20,38 @@ public class Access {
     private final String ssoKey;
     private final String owner;
     private final UserStore store;
+    private final SignedOutCookies signedOut;
 
     public Access(@Value("${SSO_SIGNING_KEY:}") String ssoKey,
                   @Value("${app.admin.username:}") String owner,
-                  UserStore store) {
+                  UserStore store, SignedOutCookies signedOut) {
         if (owner == null || owner.isBlank()) {
             throw new IllegalStateException("ADMIN_USERNAME is not set: the owner's login name");
         }
         this.ssoKey = ssoKey;
         this.owner = owner;
         this.store = store;
+        this.signedOut = signedOut;
     }
 
-    /** The cookie's identity by its signature alone, or null. Never touches the database. */
+    /**
+     * The cookie's identity by its signature, or null; also null for a cookie someone signed out with.
+     * Never touches the database.
+     */
     public SsoCookie.Identity identity(String cookie) {
-        return SsoCookie.validate(ssoKey, owner, cookie, Instant.now().getEpochSecond());
+        SsoCookie.Identity id = SsoCookie.validate(ssoKey, owner, cookie, Instant.now().getEpochSecond());
+        return id == null || signedOut.contains(cookie) ? null : id;
+    }
+
+    /** Signing out: the cookie, if it is a real one, stops signing anyone in everywhere, not only here. */
+    public void signOut(String cookie) {
+        SsoCookie.Identity id = identity(cookie);
+        if (id != null) signedOut.add(cookie, id.exp());
+    }
+
+    /** True when this exact cookie was signed out with: a new one must not come out the same. */
+    public boolean signedOut(String cookie) {
+        return signedOut.contains(cookie);
     }
 
     /**
