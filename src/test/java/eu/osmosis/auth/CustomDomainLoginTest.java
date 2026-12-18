@@ -49,9 +49,14 @@ class CustomDomainLoginTest {
 
     @Test
     void leadsWithTheDestinationsOwnLogoFromItsHostOnly() throws Exception {
-        mvc.perform(get("/").param("next", "https://someone@app.example.org:8443/x"))
+        mvc.perform(get("/").param("next", "https://app.example.org:8443/x?y=1#z"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("goingToIcon", "https://app.example.org:8443/favicon.svg"));
+        // A name in front of the host is refused as a destination, so the logo is the home page's.
+        mvc.perform(get("/").param("next", "https://someone@app.example.org:8443/x"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("next", "https://example.org/"))
+                .andExpect(model().attribute("goingToIcon", "https://example.org/favicon.svg"));
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(">Sign in</h1>")));

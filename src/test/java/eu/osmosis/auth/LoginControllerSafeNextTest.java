@@ -52,6 +52,19 @@ class LoginControllerSafeNextTest {
     }
 
     @Test
+    void rejectsAnAddressWithANameInFrontOfTheSite() {
+        // The host is ours, but nothing of the site ever links with a name (or a name and password) in front.
+        assertEquals(DEFAULT, safeNext("https://x@example.test/"));
+        assertEquals(DEFAULT, safeNext("https://x@app.example.test/dashboard"));
+        assertEquals(DEFAULT, safeNext("https://evil.com:pass@app.example.test/"));
+        assertEquals(DEFAULT, safeNext("https://evil.com%2F@example.test/"));
+        assertEquals(DEFAULT, safeNext("https://@example.test/"));
+        assertEquals("http://localhost/", safeNext("http://x@localhost/", "localhost", ""));
+        // An @ further on, in the path or the query, is an ordinary address.
+        assertEquals("https://app.example.test/p/@me?to=a@b", safeNext("https://app.example.test/p/@me?to=a@b"));
+    }
+
+    @Test
     void rejectsNonHttpsAndSchemelessTargets() {
         assertEquals(DEFAULT, safeNext("http://app.example.test/"));
         assertEquals(DEFAULT, safeNext("javascript:alert(1)"));

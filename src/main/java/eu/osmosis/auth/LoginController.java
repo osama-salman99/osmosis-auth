@@ -446,7 +446,11 @@ public class LoginController {
             URI u = URI.create(next);
             String host = u.getHost();
             boolean schemeOk = "https".equals(u.getScheme()) || (local && "http".equals(u.getScheme()));
-            if (schemeOk && host != null) {
+            // A name in front of the host ("https://someone@our-site/") is never ours: no link of the
+            // site has one, and it only serves to make an address read as something it is not.
+            boolean named = u.getRawUserInfo() != null
+                    || (u.getRawAuthority() != null && u.getRawAuthority().indexOf('@') >= 0);
+            if (schemeOk && host != null && !named) {
                 String h = host.toLowerCase(Locale.ROOT);
                 if (h.equals(d) || (!local && h.endsWith("." + d))) {
                     return next;
