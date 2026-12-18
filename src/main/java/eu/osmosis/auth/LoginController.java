@@ -278,6 +278,7 @@ public class LoginController {
             response.addHeader("Set-Cookie", setCookieHeader(fresh, SsoCookie.MAX_AGE_SECONDS, request));
             response.addHeader("Set-Cookie", deviceCookieHeader(KnownDevice.NAME,
                     KnownDevice.mint(ssoKey, now + KnownDevice.MAX_AGE_SECONDS), request));
+            noteSignIn(adminUsername, ip);
             return "redirect:" + dest;
         }
 
@@ -308,6 +309,7 @@ public class LoginController {
         } catch (UserStore.Unavailable e) {
             // The sign-in stands; only the "last signed in" time is missed.
         }
+        noteSignIn(name, ip);
         return "redirect:" + dest;
     }
 
@@ -516,6 +518,41 @@ public class LoginController {
 
     // Strip control chars (a CR/LF in a crafted username/header would forge log lines) and cap
     // length before anything user-supplied reaches the log.
+    /**
+     * One line per sign-in that was given a cookie, so a later look at the journal can tell roughly where
+     * each came from. Only a hint of who and where: never the whole name or address, never the password
+     * or the cookie.
+     */
+    private static void noteSignIn(String account, String ip) {
+        log.info("Signed in: account={} network={}", accountHint(account), network(ip));
+    }
+
+    /** The first two letters of an account name and a star. */
+    static String accountHint(String name) {
+        String t = name == null ? "" : name.replaceAll("[^\\p{L}\\p{N}._-]", "");
+        return t.substring(0, Math.min(2, t.length())) + "*";
+    }
+
+    /**
+     * The network an address is in, never the address itself: the first two numbers of an IPv4 address
+     * ("192.0.x"), the first two groups of an IPv6 one ("2001:db8:x"). Anything that is not an address
+     * (the header it comes from can hold whatever a visitor typed) is "unknown", so it is never logged.
+     */
+    static String network(String ip) {
+        if (ip == null || ip.length() > 64) return "unknown";
+        String t = ip.trim();
+        // Four plain numbers or an IPv6 address: none of the shorter or hexadecimal spellings of IPv4.
+        if (t.indexOf(':') < 0 && !t.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return "unknown";
+        try {
+            byte[] b = java.net.InetAddress.ofLiteral(t).getAddress();
+            if (b.length == 4) return (b[0] & 0xff) + "." + (b[1] & 0xff) + ".x";
+            return Integer.toHexString((b[0] & 0xff) << 8 | (b[1] & 0xff)) + ":"
+                    + Integer.toHexString((b[2] & 0xff) << 8 | (b[3] & 0xff)) + ":x";
+        } catch (IllegalArgumentException notAnAddress) {
+            return "unknown";
+        }
+    }
+
     static String logSafe(String s) {
         if (s == null) return "-";
         String t = s.replaceAll("\\p{Cntrl}", "");
