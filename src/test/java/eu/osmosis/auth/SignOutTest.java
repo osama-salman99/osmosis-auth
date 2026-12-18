@@ -89,6 +89,41 @@ class SignOutTest {
         assertTrue(me(other) == 200, "signing out on one device signed out another");
     }
 
+    /** The same cookie spelled another way (no trailing "=", spare bits of the last character changed). */
+    static java.util.List<String> respelled(String cookie) {
+        String abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String bare = cookie.replace("=", "");
+        if (!bare.equals(cookie)) {
+            out.add(bare);
+            char last = bare.charAt(bare.length() - 1);
+            String bumped = bare.substring(0, bare.length() - 1) + abc.charAt(abc.indexOf(last) + 1);
+            out.add(bumped);
+            out.add(bumped + cookie.substring(bare.length()));
+        }
+        return out;
+    }
+
+    @Test
+    void aSignedOutCookieDoesNotWorkSpelledAnotherWay() throws Exception {
+        // A name whose cookie ends in "=", like the owner's: only those can be respelled.
+        int checked = 0;
+        for (String name : new String[] {"guestie", "guestie1", "guestie12"}) {
+            if (!name.equals("guestie")) Accounts.addBcrypt(store, name, "unused here", "guest");
+            Cookie c = Accounts.user(name);
+            java.util.List<String> others = respelled(c.getValue());
+            signOut(c);
+            assertTrue(me(c) == 401, "the signed-out cookie itself still works");
+            for (String o : others) {
+                Cookie again = new Cookie(SsoCookie.NAME, o);
+                assertTrue(me(again) == 401, "a signed-out cookie works again when spelled another way");
+                assertTrue(verify(again) != 204, "/verify lets a respelled signed-out cookie through");
+                checked++;
+            }
+        }
+        assertTrue(checked >= 3, "no cookie in this test ended in '=': nothing was checked");
+    }
+
     @Test
     void signingStraightBackInGivesACookieThatWorks() throws Exception {
         Cookie old = Accounts.owner();

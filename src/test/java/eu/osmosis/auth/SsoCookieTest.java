@@ -39,6 +39,19 @@ class SsoCookieTest {
         assertFalse(valid(KEY, null, 0), "missing");
     }
 
+    @Test
+    void onlyTheSpellingMintWritesIsACookie() {
+        // "owner:9999999999:<64 hex>" is 81 bytes: no padding. A 7-letter name gives one "=".
+        String padded = SsoCookie.mint(KEY, "ownerly", EXP);
+        assertTrue(padded.endsWith("=") && !padded.endsWith("=="));
+        assertTrue(SsoCookie.validate(KEY, "ownerly", padded, 0) != null, "as minted");
+        for (String other : SignOutTest.respelled(padded)) {
+            assertFalse(SsoCookie.validate(KEY, "ownerly", other, 0) != null,
+                    "the same cookie spelled another way still counts: it would slip past the signed-out list");
+        }
+        assertTrue(SignOutTest.respelled(padded).size() == 3);
+    }
+
     // The contract's vectors (§2): the owner keeps v1, everyone else gets v2, never the other way round.
     static final String C_KEY = "test-signing-key-0123456789";
     static final String C_OWNER = "owner";

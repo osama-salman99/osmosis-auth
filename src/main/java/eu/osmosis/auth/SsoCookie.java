@@ -120,14 +120,20 @@ public final class SsoCookie {
     }
 
     /**
-     * The identity in a cookie, or null when it is not valid: badly formed, expired, signed with
+     * The identity in a cookie, or null when it is not valid: badly formed, spelled in any way but the
+     * one {@link #mint} writes, expired, signed with
      * another key, a v1 signature on any name but the owner's, or a v2 signature on the owner's.
      */
     public static Identity validate(String key, String owner, String cookie, long now) {
         if (key == null || key.isEmpty() || owner == null || cookie == null || cookie.isEmpty()) return null;
         String raw;
         try {
-            raw = new String(Base64.getUrlDecoder().decode(cookie), StandardCharsets.UTF_8);
+            byte[] bytes = Base64.getUrlDecoder().decode(cookie);
+            // Only the one spelling this app writes is a cookie. The decoder also reads the same bytes
+            // without the trailing "=" or with the spare bits of the last character changed; such a
+            // respelling kept its signature but not its place on the signed-out list.
+            if (!Base64.getUrlEncoder().encodeToString(bytes).equals(cookie)) return null;
+            raw = new String(bytes, StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
             return null;
         }
