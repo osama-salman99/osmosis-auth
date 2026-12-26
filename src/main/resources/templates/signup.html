@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
-<style>html{background:#120E1A}@media (prefers-color-scheme: light){html{background:#F5F1FA}}</style>
+<style>html{background:#120E1A}@media (prefers-color-scheme: light){html{background:#ECE4F4}}</style>
 <!-- Nothing on this page waits for data: it is whole once it is read, so the opening starts then instead of
      after 120 ms of quiet. -->
 <script>window.osmosisStartHold = Promise.resolve();</script>
@@ -14,7 +14,7 @@
      (app.example.org loads them from example.org). The page works without them. -->
 <script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
 document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
-<meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#ECE4F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Ask for an account</title>
@@ -27,7 +27,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <style>@font-face { font-family: 'Manrope'; src: url('/fonts/manrope-v23-latin.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }</style>
 <style th:replace="~{login :: glass-style}"></style>
 <style>
-  .hint { margin: 8px 0 0; font-size: 12px; font-weight: 300; color: var(--soft); }
+  .hint { margin: 8px 0 0; font-size: var(--f-note); font-weight: 400; line-height: 18px; color: var(--soft); }
 </style>
 </head>
 <body>
@@ -41,8 +41,6 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   </header>
 
   <form class="panel" method="post" action="/signup" id="form">
-    <span class="label"><span class="pip"></span>New account</span>
-
     <th:block th:if="${problem} != null" th:switch="${problem}">
       <p class="note err" role="alert" th:case="'origin'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path></svg>

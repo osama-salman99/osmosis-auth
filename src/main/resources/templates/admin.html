@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
-<style>html{background:#1E0F14}@media (prefers-color-scheme: light){html{background:#FCF6F7}}</style>
+<style>html{background:#160A0E}@media (prefers-color-scheme: light){html{background:#F1E2E7}}</style>
 <!-- The accounts are asked for first, while the opening script and the stylesheet are still on their way; the page's
      script below takes this answer (same options as its own call). The opening waits for the list to be drawn
      (window.__drawn), so it springs in with every row in place instead of 120 ms after the page goes quiet. -->
@@ -48,8 +48,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   look();
 })();
 </script>
-<meta name="theme-color" content="#FCF6F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1E0F14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F1E2E7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#160A0E" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Admin">
@@ -60,7 +60,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <!-- What iOS shows while it starts the home-screen app, instead of black: this page's first frame in dark (iOS cannot pick a launch picture by theme). -->
-<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png?v=2">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png?v=3">
 <link rel="stylesheet" href="/brand.css?v=@OSMOSIS_VERSION@">
 <style>
   /* A plain working tool in rose and white: white tables framed on a deeper rose page, square-ish corners,
@@ -72,14 +72,24 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     --band: #FCF2F5;          /* an app's group band inside the privileges table: paler than the header */
     --line: #E3C8D0;          /* a table's frame and its header's edge */
     --line-soft: #F1E2E6;     /* between rows */
+    --edge: #D8B7C1;          /* a control set inside a white table: a step firmer than the table's own frame */
     --frame: 0 1px 2px rgba(48, 23, 31, .06), 0 2px 8px rgba(48, 23, 31, .04);
     --text: #30171F;
     --soft: #74575F;
     --on-brand: #3B1623;      /* text on a rose fill */
     --wait: #8F5400;
     --danger: #C0303B;
+    --on-danger: #FFFFFF;     /* text on a filled red button */
+    --on-wait: #FFFFFF;       /* the count on its amber badge */
+    --raise: 0 1px 2px rgba(48, 23, 31, .10), 0 6px 20px rgba(48, 23, 31, .16);   /* what floats over the page */
     --r: 6px;                 /* one corner size for every container and button */
     --x: 16px;                /* one inset: every cell, heading and the header line up on it */
+    /* Type: five sizes, three weights (400, 500, 600). */
+    --f-title: 22px; --f-body: 15px; --f-side: 14px; --f-note: 13px; --f-cap: 12px;
+    /* Motion: a press, a small change of state, a panel. One curve for what arrives, a quicker one for what leaves.
+       The script's glides read these too. */
+    --press: 100ms; --state: 180ms; --panel: 280ms;
+    --in: cubic-bezier(.2,.8,.2,1); --out: cubic-bezier(.4,0,1,1);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -89,11 +99,15 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       --band: #301920;
       --line: #55333E;
       --line-soft: #3B222A;
+      --edge: #623D49;
       --frame: 0 1px 2px rgba(0, 0, 0, .4);
       --text: #F6E9EC;
       --soft: #B4969E;
       --wait: #F0B04A;
       --danger: #FF7C86;
+      --on-danger: #3A070D;
+      --on-wait: #3A2400;
+      --raise: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .55);
     }
   }
 
@@ -102,7 +116,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   body {
     background: var(--page);
     color: var(--text);
-    font: 400 15px/1.4 -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
+    font: 400 var(--f-body)/1.4 -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: "tnum" 1, "cv11" 1;
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
@@ -134,23 +148,25 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   /* Header: logo and title on the left edge, sign-out on the right; the tabs under it carry the rule. */
   .top { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; }
   .top img { width: 28px; height: 28px; flex: none; display: block; }
-  h1 { margin: 0; flex: 1; font-size: 22px; font-weight: 700; letter-spacing: -.015em; line-height: 28px; }
+  h1 { margin: 0; flex: 1; font-size: var(--f-title); font-weight: 600; letter-spacing: -.015em; line-height: 28px; }
 
   /* Buttons: one height, one corner, one border. */
   button, .btn { font: inherit; }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     height: 36px; padding: 0 12px; border-radius: var(--r);
-    font-size: 14px; font-weight: 500; line-height: 1; text-decoration: none; white-space: nowrap;
+    font-size: var(--f-side); font-weight: 500; line-height: 1; text-decoration: none; white-space: nowrap;
     color: var(--text); background: var(--card);
     border: 1px solid var(--line); cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    transition: background var(--state) ease, border-color var(--state) ease, color var(--state) ease;
   }
+  .table .btn { border-color: var(--edge); }
   .btn svg { width: 16px; height: 16px; flex: none; }
   .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
   .btn.danger { color: var(--danger); }
-  .btn.danger.sure { background: var(--danger); border-color: var(--danger); color: #FFF; }
+  .btn.sure { background: var(--head); border-color: var(--brand-ink); }   /* asking once more */
+  .btn.danger.sure { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   .btn.open { background: var(--head); border-color: var(--brand); }
   .btn.done { color: var(--brand-ink); border-color: var(--brand); }
   .btn[disabled] { opacity: .45; cursor: default; }
@@ -161,7 +177,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     .btn.danger:not([disabled]):hover { border-color: var(--danger); }
     .row:hover > .cells { background: color-mix(in srgb, var(--head) 45%, transparent); }
   }
-  .btn:not([disabled]):active { background: var(--head); border-color: var(--brand-ink); transition-duration: 40ms; }
+  .btn:not([disabled]):active { background: var(--head); border-color: var(--brand-ink); transition-duration: var(--press); }
   .btn.primary:not([disabled]):active { filter: brightness(.96); background: var(--brand); }
   .btn.danger.sure:active { background: var(--danger); }
   @media (pointer: coarse) { .btn { height: 44px; } }
@@ -169,21 +185,21 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   /* Tabs: plain words on one rule, the open one underlined in the rose. */
   .tabs { display: flex; gap: 4px; margin: 0 0 24px; border-bottom: 1px solid var(--line); }
   .tab {
-    display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 var(--x); margin-bottom: -1px;
-    font-size: 15px; font-weight: 500; line-height: 20px; color: var(--soft); background: none; border: 0; border-bottom: 3px solid transparent;
-    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+    display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 var(--x); margin-bottom: -1px;
+    font-size: var(--f-body); font-weight: 600; line-height: 20px; color: var(--soft); background: none; border: 0; border-bottom: 3px solid transparent;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--state) ease, border-color var(--state) ease, background var(--state) ease;
   }
   .tab:first-child { padding-left: 0; }
-  .tab[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--brand-ink); }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand-ink); }
   .tab:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
   .tab .count {
     display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px;
-    border-radius: 10px; font-size: 12px; font-weight: 700; color: #FFF; background: var(--wait);
+    border-radius: 10px; font-size: var(--f-cap); font-weight: 600; color: var(--on-wait); background: var(--wait);
   }
   .tab .count[hidden] { display: none; }
   @media (hover: hover) and (pointer: fine) { .tab:hover { color: var(--text); } }
   /* Pressed: a faint wash too, so even the open tab answers the finger. */
-  .tab:active { color: var(--text); background: var(--head); transition-duration: 40ms; }
+  .tab:active { color: var(--text); background: var(--head); transition-duration: var(--press); }
   [role="tabpanel"][hidden] { display: none; }
 
   /* Privileges: a grid like GitHub's and Slack's roles tables. One row per privilege, one column per role
@@ -199,13 +215,13 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .privs .rh { color: var(--brand-ink); }
   .group { min-height: 34px; display: flex; align-items: center; padding: 0 var(--x); background: var(--band);
     border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-soft);
-    font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-ink); }
+    font-size: var(--f-cap); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-ink); }
   .rows > .group:first-child { border-top: 0; }
   .group + .row { border-top: 0; }
   .privs .cells { min-height: 64px; }
   .what2 { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .does { font-size: 15px; font-weight: 500; line-height: 20px; }
-  .code { font: 500 13px/18px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--soft); overflow-wrap: anywhere; }
+  .does { font-size: var(--f-body); font-weight: 500; line-height: 20px; }
+  .code { font: 500 var(--f-note)/18px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--soft); overflow-wrap: anywhere; }
   .risk { display: flex; align-self: start; padding-top: 1px; }
   .risk svg { width: 18px; height: 18px; }
   .risk.wide { color: var(--danger); }
@@ -215,11 +231,11 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .mark.yes { color: var(--brand-ink); }
   .mark.no { color: color-mix(in srgb, var(--soft) 45%, transparent); }
   /* While a role is being picked for someone, the other roles' columns fade, so its column reads on its own. */
-  .privs .rh, .privs .mark { transition: opacity 200ms ease; }
+  .privs .rh, .privs .mark { transition: opacity var(--state) ease; }
   .privs .dim { opacity: .25; }
   @media (prefers-reduced-motion: reduce) { .privs .rh, .privs .mark { transition: none; } }
   .key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 12px var(--x); border-top: 1px solid var(--line);
-    font-size: 13px; color: var(--soft); }
+    font-size: var(--f-note); color: var(--soft); }
   .key span { display: inline-flex; align-items: center; gap: 6px; }
   .key svg { width: 16px; height: 16px; flex: none; }
   .key .wide svg { color: var(--danger); }
@@ -234,7 +250,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   section { margin-top: 28px; }
   section:first-of-type { margin-top: 0; }
   section[hidden] { display: none; }
-  h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 20px; }
+  h2 { margin: 0 0 10px; font-size: var(--f-body); font-weight: 600; line-height: 20px; }
   .waiting h2 { color: var(--wait); }
   /* The tab already says Accounts; the heading is only needed to tell the two tables apart when someone waits.
      Without it the table takes the heading's place, the same distance under the tabs. */
@@ -251,45 +267,46 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .waiting .cells .acts { margin-top: 8px; }
   .thead {
     height: 36px; background: var(--head); border-bottom: 1px solid var(--line);
-    font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
+    font-size: var(--f-cap); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
   }
   .thead .end, .cells .end { justify-self: end; }
   .rows { list-style: none; margin: 0; padding: 0; }
   .row { border-top: 1px solid var(--line-soft); }
   .row:first-child { border-top: 0; }
   .cells { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
-  .name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  .name { font-size: var(--f-body); font-weight: 600; overflow-wrap: anywhere; }
   .meta { display: contents; }
   /* Role, time left and wrong tries can outgrow the column: they wrap rather than run under the pencil. */
   .role { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
   /* How long a role still counts: an hourglass and the time left; once over, a red "Ended". */
-  .left { display: inline-flex; align-items: center; gap: 5px; color: var(--soft); font-size: 14px; white-space: nowrap; }
+  .left { display: inline-flex; align-items: center; gap: 5px; color: var(--soft); font-size: var(--f-side); white-space: nowrap; }
   .left svg { width: 14px; height: 14px; flex: none; }
   /* Under two days left: amber, so whoever needs more time stands out at a glance. */
   .left.soon { color: var(--wait); font-weight: 600; }
   .left.tries { color: var(--danger); font-weight: 600; }
-  .left.ended { height: 22px; padding: 0 7px; border-radius: 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  .left.ended { height: 22px; padding: 0 7px; border-radius: 4px; font-size: var(--f-cap); font-weight: 600; letter-spacing: .04em;
     color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); }
 
   /* For how long: four firm segments in one hairline box, the picked one filled. */
   .for { margin: 0; padding: 0; border: 0; min-width: 0; }
   .for legend { padding: 0 0 6px; }
-  .seg { display: flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); }
+  .seg { display: flex; border: 1px solid var(--edge); border-radius: var(--r); overflow: hidden; background: var(--card); }
   /* Each choice says where it ends: what it is on top, the end date it gives under it. "1 week" means a week from
      today, not a week more, so the date keeps anyone from shortening a guest's time by accident. */
   .seg label { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 2px; min-height: 52px; padding: 6px 2px; font-size: 14px; font-weight: 500; line-height: 18px; color: var(--soft); cursor: pointer; white-space: nowrap;
-    border-left: 1px solid var(--line); -webkit-tap-highlight-color: transparent; transition: background 120ms ease, color 120ms ease; }
+    gap: 2px; min-height: 52px; padding: 6px 2px; font-size: var(--f-side); font-weight: 500; line-height: 18px; color: var(--soft); cursor: pointer; white-space: nowrap;
+    border-left: 1px solid var(--edge); -webkit-tap-highlight-color: transparent; transition: background var(--state) ease, color var(--state) ease; }
   .seg label:first-child { border-left: 0; }
   .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   /* Picked: filled and underlined, same weight, so no segment changes width. */
   .seg label:has(input:checked) { background: var(--head); color: var(--brand-ink); box-shadow: inset 0 -2px 0 var(--brand-ink); }
-  .seg .on-date { font-size: 12px; font-weight: 500; line-height: 16px; color: var(--soft); }
+  .seg .on-date { font-size: var(--f-cap); font-weight: 500; line-height: 16px; color: var(--soft); }
   .seg label:has(input:checked) .on-date { color: var(--text); }
   .seg label:has(input:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: -3px; }
-  .seg label:active { background: var(--head); transition-duration: 40ms; }
-  .edit .for[hidden] { display: none; }
-  .when { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: 14px; white-space: nowrap; }
+  .seg label:active { background: var(--head); transition-duration: var(--press); }
+  .span { padding-top: 14px; }
+  .span[hidden] { display: none; }
+  .when { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: var(--f-side); white-space: nowrap; }
   .when svg { width: 14px; height: 14px; flex: none; }
   .acts { display: flex; gap: 8px; justify-self: end; }
   .lock { display: inline-flex; justify-content: center; color: var(--soft); }
@@ -301,7 +318,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   /* A role: small caps in a square outline, the same everywhere it appears. */
   .tag {
     display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 4px;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .06em; line-height: 1; white-space: nowrap;
+    font-size: var(--f-cap); font-weight: 600; letter-spacing: .04em; line-height: 1; white-space: nowrap;
     color: var(--brand-ink); background: var(--head); border: 1px solid color-mix(in srgb, var(--brand) 55%, var(--line));
   }
   .tag.none { color: var(--soft); background: transparent; border-color: var(--line); }
@@ -318,7 +335,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .row.member > .cells:active { background: var(--head); }
   .edit[hidden] { display: none; }
   /* Opening and closing, the panel's height glides so the rows below move with it instead of jumping. */
-  .edit.sliding { overflow: hidden; }
+  .sliding { overflow: hidden; }
 
   /* Sign out: a rare action, so it sits at the end of the accounts, not in the header's corner. */
   .leave { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; }
@@ -329,29 +346,29 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     position: fixed; z-index: 30; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 32px);
     bottom: calc(env(safe-area-inset-bottom) + 64px);
     display: flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: var(--r);
-    font-size: 14px; font-weight: 600; color: var(--page); background: var(--text);
+    font-size: var(--f-side); font-weight: 600; color: var(--page); background: var(--text); box-shadow: var(--raise);
     opacity: 0; transform: translateY(8px); pointer-events: none;
-    transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1);
+    transition: opacity var(--state) ease, transform var(--state) var(--in);
   }
   .toast.on { opacity: 1; transform: none; }
   .toast svg { width: 16px; height: 16px; flex: none; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-  legend { padding: 12px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+  legend { padding: 12px 0 8px; font-size: var(--f-note); font-weight: 600; line-height: 18px; color: var(--text); }
   .opt {
     display: grid; grid-template-columns: 20px 112px minmax(0, 1fr); align-items: center; column-gap: 12px;
     min-height: 44px; padding: 0 12px; margin-top: -1px;
-    background: var(--card); border: 1px solid var(--line); cursor: pointer;
+    background: var(--card); border: 1px solid var(--edge); cursor: pointer;
   }
   .opt:first-of-type { border-radius: var(--r) var(--r) 0 0; margin-top: 0; }
   .opt:last-of-type { border-radius: 0 0 var(--r) var(--r); }
   .opt:has(input:checked) { position: relative; border-color: var(--brand); background: var(--head); }
   .opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-ink); }
   .opt .tag { justify-self: start; }
-  .opt .what { color: var(--soft); font-size: 14px; }
+  .opt .what { color: var(--soft); font-size: var(--f-side); }
   .edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
   .edit-bar .gap { flex: 1; }
 
-  .empty { margin: 0; padding: 18px var(--x); color: var(--soft); font-size: 14px; border-top: 1px solid var(--line-soft); }
+  .empty { margin: 0; padding: 18px var(--x); color: var(--soft); font-size: var(--f-side); border-top: 1px solid var(--line-soft); }
   .empty[hidden] { display: none; }
 
   /* A problem (no connection, a change that didn't save) sits over the bottom of the screen, where the thumb is,
@@ -361,10 +378,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     bottom: calc(env(safe-area-inset-bottom) + 64px);
     display: flex; align-items: center; gap: 10px;
     padding: 12px var(--x); border-radius: var(--r);
-    font-size: 14px; font-weight: 500; color: var(--danger);
-    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); background: var(--card);
+    font-size: var(--f-side); font-weight: 500; color: var(--danger);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); background: var(--card); box-shadow: var(--raise);
     opacity: 0; transform: translateY(8px); visibility: hidden;
-    transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1), visibility 0s linear 220ms;
+    transition: opacity var(--state) ease, transform var(--state) var(--in), visibility 0s linear var(--state);
   }
   .problem.on { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
   /* Room under the last row, so the line never covers it. */
@@ -379,7 +396,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   }
   .ask[hidden] { display: none; }
   .ask > svg { width: 18px; height: 18px; flex: none; color: var(--brand-ink); }
-  .ask .say { flex: 1 1 160px; font-size: 14px; font-weight: 500; }
+  .ask .say { flex: 1 1 160px; font-size: var(--f-side); font-weight: 500; }
   .ask .acts { display: flex; gap: 8px; margin-left: auto; }
 
   /* Phones: no header band; each row is the name with its role and time under it, the button on the right. */
@@ -397,8 +414,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     .opt .what { grid-column: 2; }
     .privs .thead { display: grid; }
     /* Three roles on a phone: slim columns and a tighter heading, so what a privilege allows keeps most of the row. */
-    .privs .cols { grid-template-columns: 18px minmax(0, 1fr) repeat(var(--roles, 3), 50px); column-gap: 6px; padding-right: 8px; }
-    .privs .rh { font-size: 11px; letter-spacing: 0; }
+    .privs .cols { grid-template-columns: 18px minmax(0, 1fr) repeat(var(--roles, 3), 54px); column-gap: 6px; padding-right: 8px; }
+    .privs .rh { font-size: var(--f-cap); letter-spacing: 0; }
     .privs .cells .what2, .privs .cells .risk, .privs .cells .mark { grid-row: auto; }
     .tab { flex: 1; justify-content: center; padding: 0 8px; }
     .tab:first-child { padding-left: 8px; }
@@ -459,7 +476,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       padding: 20px 0 76px; overflow-y: auto; scrollbar-width: none; }
     #p-accounts::-webkit-scrollbar { display: none; }
     .waiting[hidden] + section > h2, .privs > h2.side { display: block; }
-    .code { font-size: 12px; }
+    .code { font-size: var(--f-cap); }
     .leave { margin-top: 12px; flex-wrap: nowrap; gap: 8px; }
     .leave .btn { width: auto; flex: 1 1 auto; justify-content: center; padding: 0 8px; }
     #invite { position: fixed; z-index: 5; right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
@@ -483,8 +500,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   ::view-transition-group(tx-badge), ::view-transition-new(tx-badge) { animation: none; }
   ::view-transition-old(tx-bar), ::view-transition-old(tx-badge) { display: none; }
   ::view-transition-group(tx-page) { animation: none; }
-  ::view-transition-old(tx-page) { animation: tx-out 170ms cubic-bezier(.4,0,1,1) both; }
-  ::view-transition-new(tx-page) { animation: tx-in 280ms cubic-bezier(.2,.8,.2,1) both; }
+  ::view-transition-old(tx-page) { animation: tx-out var(--state) var(--out) both; }
+  ::view-transition-new(tx-page) { animation: tx-in var(--panel) var(--in) both; }
   @keyframes tx-out { to { opacity: 0; transform: translateX(var(--tx-out, 0)); } }
   @keyframes tx-in { from { opacity: 0; transform: translateX(var(--tx-in, 0)); } }
 
@@ -531,7 +548,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   <section class="waiting" id="waiting" hidden>
     <h2>Waiting for approval</h2>
     <div class="table">
-      <div class="cols thead" aria-hidden="true"><span>Account</span><span>Signed up</span><span></span></div>
+      <div class="cols thead" aria-hidden="true"><span>Account</span><span>Signed up</span></div>
       <ul class="rows" id="waiting-rows"></ul>
     </div>
   </section>
@@ -728,12 +745,17 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     toastTimer = setTimeout(function () { toast.classList.remove('on'); }, 2600);
   }
   var still = matchMedia('(prefers-reduced-motion: reduce)');
-  // The edit panel's height glides open or shut (240 ms in, 200 ms out), so the rows under it move
-  // with it. Reduced motion: it fades in and out instead.
+  // The style sheet's timings, for the glides made here.
+  var styles = getComputedStyle(document.documentElement);
+  function ms(name) { var v = styles.getPropertyValue(name).trim(), n = parseFloat(v); return /ms$/.test(v) ? n : n * 1000; }
+  var STATE = ms('--state'), PANEL = ms('--panel'), IN = styles.getPropertyValue('--in').trim(), OUT = styles.getPropertyValue('--out').trim();
+  function glide(open) { return { duration: open ? PANEL : STATE, easing: open ? IN : OUT, fill: open ? 'none' : 'forwards' }; }
+  // The edit panel's height glides open or shut, so the rows under it move with it. Reduced motion: it fades
+  // in and out instead.
   function slide(box, open, done) {
     if (!box || !box.animate) { if (done) done(); return; }
     if (still.matches) {
-      var f = box.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: 160, easing: 'ease', fill: open ? 'none' : 'forwards' });
+      var f = box.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: STATE, easing: 'ease', fill: open ? 'none' : 'forwards' });
       f.onfinish = function () { if (done) done(); };
       return;
     }
@@ -741,8 +763,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     var full = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, opacity: 1 };
     var shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', opacity: 0 };
     box.classList.add('sliding');
-    var a = box.animate(open ? [shut, full] : [full, shut],
-      { duration: open ? 240 : 200, easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,1,1)', fill: open ? 'none' : 'forwards' });
+    var a = box.animate(open ? [shut, full] : [full, shut], glide(open));
     a.onfinish = function () { if (open) box.classList.remove('sliding'); if (done) done(); };
   }
   // On a phone on its side the accounts scroll in a column of their own: the opened one moves to its top, so its
@@ -925,7 +946,15 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     var keep = u.roleUntil && u.roleUntil > now ? u.roleUntil : null;
     var firstDays = keep ? 'keep' : (u.roleUntil ? null : 0), days = firstDays;
     function changed() { return picked !== (u.role || '') || (picked !== '' && days !== firstDays); }
-    function ready() { save.disabled = !changed() || (picked !== '' && days === null); span.hidden = picked === ''; }
+    function ready() { save.disabled = !changed() || (picked !== '' && days === null); showSpan(); }
+    // No role, nothing to time: the choice of time glides shut, and open again with a role.
+    var gone = picked === '';
+    function showSpan() {
+      if (gone === (picked === '')) return;
+      gone = !gone;
+      unpin(spanBox); spanBox.hidden = false;
+      if (gone) slide(spanBox, false, function () { spanBox.hidden = true; unpin(spanBox); }); else slide(spanBox, true);
+    }
     choices.forEach(function (ch) {
       var lab = el('label', 'opt');
       var input = el('input'); input.type = 'radio'; input.name = 'role-' + u.username; input.value = ch.value;
@@ -937,9 +966,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     box.appendChild(fs);
     showRole(picked);
     var span = spanPicker(firstDays, keep, function (d) { days = d; ready(); });
-    span.style.marginTop = '4px';
-    box.appendChild(span);
-    span.hidden = picked === '';
+    var spanBox = el('div', 'span');
+    spanBox.appendChild(span);
+    spanBox.hidden = gone;
+    box.appendChild(spanBox);
 
     var bar = el('div', 'edit-bar');
     save.addEventListener('click', function () {
@@ -1020,7 +1050,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     if (still.matches) {
       parts.forEach(function (p) {
         var a = p.margin ? { onfinish: null } : p.el.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }],
-          { duration: 160, easing: 'ease', fill: open ? 'none' : 'forwards' });
+          { duration: STATE, easing: 'ease', fill: open ? 'none' : 'forwards' });
         if (p.margin) { if (--left === 0 && done) done(); return; }
         a.onfinish = function () { if (--left === 0 && done) done(); };
       });
@@ -1037,8 +1067,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
         el.style.overflow = 'hidden';
       }
       if (p.margin) { delete full.opacity; delete shut.opacity; }
-      var a = el.animate(open ? [shut, full] : [full, shut],
-        { duration: open ? 240 : 200, easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,1,1)', fill: open ? 'none' : 'forwards' });
+      var a = el.animate(open ? [shut, full] : [full, shut], glide(open));
       a.onfinish = function () {
         if (open) el.style.overflow = '';
         if (--left === 0 && done) done();

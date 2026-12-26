@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <!-- The page's own background, before anything else arrives, so iOS never shows a blank light frame while it opens. -->
-<style>html{background:#120E1A}@media (prefers-color-scheme: light){html{background:#F5F1FA}}</style>
+<style>html{background:#120E1A}@media (prefers-color-scheme: light){html{background:#ECE4F4}}</style>
 <!-- Nothing on this page waits for data: it is whole once it is read, so the opening starts then instead of
      after 120 ms of quiet. -->
 <script>window.osmosisStartHold = Promise.resolve();</script>
@@ -14,7 +14,7 @@
      (app.example.org loads them from example.org). The page works without them. -->
 <script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
 document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
-<meta name="theme-color" content="#F5F1FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#ECE4F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Sign in</title>
@@ -30,14 +30,13 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   /* ── Atmosphere ─────────────────────────────────────────────────────────
      The launcher is a field of coloured light with glass tiles
      floating on it, one light per service. This is the door you get pushed
-     through on the way to any of them, so it is the same room — same night,
-     same Manrope, same glass — with one tile on it instead of seven, and the
-     light behind that tile is red.
+     through on the way to any of them, so it is the same room, same night,
+     same Manrope, with one solid card on it instead of seven tiles, and the
+     light behind that card is red.
 
-     The three sources are the launcher's own warm hues (its red-orange and
-     its Session pink) around a red of this page's own, so the door belongs to
-     the building. Everything marked "Touch:" is a departure the phone build
-     makes, matching the launcher's. */
+     Three levels, each a visible step in both themes: the page (deepest), the
+     card, and the fields set into it. The card is solid: as glass it was the
+     colour of the page around it and the two ran together. */
   :root {
     --night: #120E1A;
     --text:  #F1EDF7;
@@ -46,33 +45,41 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     --ember: #FF5A3C;   /* the launcher's red-orange */
     --rose:  #FF4D9D;   /* launcher's Session */
     --amber: #FFA426;   /* launcher's Media — the wait notice, not a failure */
-    /* Glass and the lines and faint fills on it: white light on the night, ink
-       on the morning, so one stylesheet serves both. */
+    /* The card, what is set into it, and their edges: white light on the night, ink on the morning. */
     --lift: 255,255,255;
-    --glass: rgba(255,255,255,.045);
-    --glass-hi: rgba(255,255,255,.075);
-    --glass-touch: rgba(28,22,40,.42);
-    --glass-touch-hi: rgba(38,30,54,.52);
-    --autofill: #1C1628;
+    --card: #2F263D;
+    --well: #1A1425;
+    --edge: rgba(var(--lift),.18);        /* the card's own frame */
+    --edge-in: rgba(var(--lift),.24);     /* a field or a button inside or under it */
+    --tint: rgba(var(--lift),.08);        /* under the pointer or the finger */
+    --shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 2px 6px rgba(6,3,12,.35), 0 16px 40px rgba(6,3,12,.42);
     --field-opacity: .5;
     --err-ink: color-mix(in srgb, var(--ember) 70%, var(--text));
     --wait-ink: color-mix(in srgb, var(--amber) 70%, var(--text));
+    /* Type: five sizes, three weights (400, 500, 800). */
+    --f-title: 28px; --f-head: 20px; --f-body: 16px; --f-side: 14px; --f-note: 13px;
+    /* Corners: the card, and everything on it. */
+    --r-card: 20px; --r: 12px;
+    /* Motion: a press, and a small change of state. */
+    --press: 100ms; --state: 180ms;
     color-scheme: light dark;
   }
-  /* When the phone is set to light, the same room by day: a pale lilac floor,
-     white glass, ink for text and lines, and the same red light, quieter. */
+  /* When the phone is set to light, the same room by day: a lilac floor deep enough
+     that the white card stands off it, ink for text and lines, and the same red
+     light, quieter. */
   @media (prefers-color-scheme: light) {
     :root {
-      --night: #F5F1FA;
+      --night: #ECE4F4;
       --text:  #1E1729;
-      --soft:  #625A73;
+      --soft:  #574F68;
       --lift: 50,25,80;
-      --glass: rgba(255,255,255,.58);
-      --glass-hi: rgba(255,255,255,.78);
-      --glass-touch: rgba(255,255,255,.66);
-      --glass-touch-hi: rgba(255,255,255,.82);
-      --autofill: #FFFFFF;
-      --field-opacity: .36;
+      --card: #FFFFFF;
+      --well: #F5F1FA;
+      --edge: rgba(var(--lift),.16);
+      --edge-in: rgba(var(--lift),.34);
+      --tint: rgba(var(--lift),.06);
+      --shadow: 0 1px 3px rgba(50,25,80,.10), 0 12px 32px rgba(50,25,80,.13);
+      --field-opacity: .3;
       --err-ink: #B02A1A;
       --wait-ink: #8A4A00;
     }
@@ -147,134 +154,83 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   }
 
   header { margin-bottom: clamp(18px, 3.4vw, 28px); }
-  .mark { font-size: clamp(26px, 5vw, 40px); font-weight: 800; letter-spacing: -.035em; margin: 0; }
-  .tag { margin: 6px 0 0; font-size: clamp(13px, 2vw, 15px); font-weight: 300; color: var(--soft); }
+  .mark { font-size: var(--f-title); font-weight: 800; letter-spacing: -.03em; line-height: 1.2; margin: 0; }
+  .tag { margin: 6px 0 0; font-size: var(--f-side); font-weight: 400; color: var(--soft); }
   /* The sign-in page leads with where you are going: that app's own logo, from its favicon. */
   header .app { display: block; width: 48px; height: 48px; margin: 0 0 14px; }
-  /* No label above the first field there: the heading and the button already say "Sign in". */
-  .signin > label:first-of-type { margin-top: 4px; }
-  .signin > .note ~ label:first-of-type { margin-top: 18px; }
-
-  /* ── the one tile ── */
+  /* ── the one card ── */
   .panel {
     position: relative; isolation: isolate; overflow: hidden;
     display: flex; flex-direction: column;
     padding: clamp(18px, 3.4vw, 26px);
-    border-radius: 20px;
-    background: var(--glass);
-    border: 1px solid rgba(var(--lift),.10);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
-    transition: border-color 320ms ease, background 320ms ease;
+    border-radius: var(--r-card);
+    background: var(--card);
+    border: 1px solid var(--edge);
+    box-shadow: var(--shadow);
+    transition: border-color var(--state) ease;
   }
-  /* Its own light, held behind the glass, the way each launcher tile carries its
-     service's colour. The lift on focus is small on purpose: the password field
-     is autofocused, so the lit state is what you actually arrive to — the two
-     values are near neighbours, not a before-and-after. */
+  /* Its own light, low in the card, the way each launcher tile carries its
+     service's colour; a little stronger while a field is in use. */
   .panel::before {
     content: ''; position: absolute; z-index: -1; inset: -40%;
     background: radial-gradient(50% 50% at 30% 110%, var(--red) 0%, transparent 68%);
-    opacity: .18; transition: opacity 320ms ease;
+    opacity: .10; transition: opacity var(--state) ease;
   }
-  .panel:focus-within::before { opacity: .32; }
-  .panel:focus-within {
-    border-color: color-mix(in srgb, var(--red) 45%, transparent);
-    background: var(--glass-hi);
-  }
-
-  .label {
-    font-size: 11px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase;
-    color: var(--soft);
-    display: flex; align-items: center; gap: 7px;
-  }
-  .pip {
-    width: 6px; height: 6px; border-radius: 50%; flex: none;
-    background: var(--red); box-shadow: 0 0 8px var(--red);
-  }
+  .panel:focus-within::before { opacity: .16; }
+  .panel:focus-within { border-color: color-mix(in srgb, var(--red) 45%, var(--edge)); }
 
   label {
     display: block;
-    font-size: 13px; font-weight: 500; letter-spacing: .01em;
+    font-size: var(--f-note); font-weight: 500; letter-spacing: .01em; line-height: 18px;
     color: var(--soft);
-    margin: 20px 0 10px;
+    margin: 20px 0 8px;
   }
+  /* The card's first line sits at its padding, whatever it is. */
+  .panel > label:first-of-type { margin-top: 0; }
+  .panel > .note ~ label:first-of-type { margin-top: 18px; }
 
   /* 16px, not smaller: iOS Safari force-zooms the page when a focused input is
      under 16px, and the viewport sets no maximum-scale to bound it, so it stays
      zoomed until the user pinches back. */
   input[type=text], input[type=password] {
     width: 100%; height: 48px; padding: 0 14px;
-    font-family: inherit; font-size: 16px; font-weight: 500;
+    font-family: inherit; font-size: var(--f-body); font-weight: 500;
     color: var(--text);
-    background: var(--glass);
-    border: 1px solid rgba(var(--lift),.12);
-    border-radius: 14px;
+    background: var(--well);
+    border: 1px solid var(--edge-in);
+    border-radius: var(--r);
     outline: none;
-    transition: border-color 220ms ease, background 220ms ease, box-shadow 220ms ease;
+    transition: border-color var(--state) ease, box-shadow var(--state) ease;
   }
-  input::placeholder { color: var(--soft); font-weight: 300; }
+  input::placeholder { color: var(--soft); font-weight: 400; }
   input[type=text]:focus, input[type=password]:focus {
-    border-color: color-mix(in srgb, var(--red) 65%, transparent);
-    background: var(--glass-hi);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 14%, transparent);
+    border-color: var(--red);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 22%, transparent);
   }
   /* Chrome paints autofilled fields a solid pale yellow-white, which on this
-     page reads as two lit slabs in the middle of the glass. */
+     page reads as two lit slabs in the middle of the card. */
   input:-webkit-autofill,
   input:-webkit-autofill:focus {
     -webkit-text-fill-color: var(--text);
-    -webkit-box-shadow: inset 0 0 0 1000px var(--autofill);
+    -webkit-box-shadow: inset 0 0 0 1000px var(--well);
     caret-color: var(--text);
   }
-  @media (hover: hover) and (pointer: fine) {
-      input:-webkit-autofill:hover {
-        -webkit-text-fill-color: var(--text);
-        -webkit-box-shadow: inset 0 0 0 1000px var(--autofill);
-        caret-color: var(--text);
-      }
-  }
-  input:-webkit-autofill:active {
-    -webkit-text-fill-color: var(--text);
-    -webkit-box-shadow: inset 0 0 0 1000px var(--autofill);
-    caret-color: var(--text);
-      transition-duration: 60ms;
-  }
-
+  /* The one filled button. It deepens under the pointer and gives a little under a finger; nothing lifts or glows. */
   button {
     width: 100%; height: 48px; margin-top: 22px;
-    border: 1px solid color-mix(in srgb, var(--red) 70%, transparent);
-    border-radius: 14px;
-    font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: -.01em;
-    color: #F1EDF7;
-    background: color-mix(in srgb, var(--red) 82%, #7A0C1C);
+    border: 0; border-radius: var(--r);
+    font-family: inherit; font-size: var(--f-body); font-weight: 800; letter-spacing: -.01em;
+    color: #FFF;
+    background: color-mix(in srgb, var(--red) 70%, #7A0C1C);   /* deep enough for the white word on it (4.8:1) */
     cursor: pointer;
     touch-action: manipulation;
-    transition: background 220ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2,.8,.3,1);
-  }
-  button:focus-visible {
-    background: var(--red);
-    box-shadow: 0 0 26px color-mix(in srgb, var(--red) 45%, transparent);
-    transform: translateY(-1px);
-    outline: none;
+    transition: background var(--state) ease, transform var(--state) cubic-bezier(.2,.8,.2,1);
   }
   @media (hover: hover) and (pointer: fine) {
-      button:hover {
-        background: var(--red);
-        box-shadow: 0 0 26px color-mix(in srgb, var(--red) 45%, transparent);
-        transform: translateY(-1px);
-        outline: none;
-      }
+    button:hover { background: color-mix(in srgb, var(--red) 60%, #7A0C1C); }
   }
-  button:active {
-    background: var(--red);
-    box-shadow: 0 0 26px color-mix(in srgb, var(--red) 45%, transparent);
-    transform: translateY(-1px);
-    outline: none;
-      transition-duration: 60ms;
-  }
-  button:focus-visible { border-color: var(--text); }
-  /* Touch: a finger has no hover, so the press carries the feedback. */
-  button:active { transform: scale(.985); transition-duration: 90ms; }
+  button:active { background: color-mix(in srgb, var(--red) 50%, #7A0C1C); transform: scale(.985); transition-duration: var(--press); }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
   /* ── show password ──
      An eye inside the field's right end, 44pt square: phones hide what you type,
@@ -286,14 +242,14 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     position: absolute; top: 2px; right: 2px;
     width: 44px; height: 44px; margin: 0; padding: 0;
     display: grid; place-items: center;
-    border: 0; border-radius: 12px;
-    background: transparent; box-shadow: none; transform: none;
+    border: 0; border-radius: var(--r);
+    background: transparent; transform: none;
     color: var(--soft);
   }
   @media (hover: hover) and (pointer: fine) {
-    .pw button:hover { background: transparent; box-shadow: none; transform: none; color: var(--text); }
+    .pw button:hover { background: transparent; color: var(--text); }
   }
-  .pw button:active { color: var(--text); transition-duration: 60ms; }
+  .pw button:active { color: var(--text); background: var(--tint); }
   .pw button:focus-visible { outline: 2px solid color-mix(in srgb, var(--red) 65%, transparent); outline-offset: -4px; }
   .pw button svg { width: 20px; height: 20px; }
   .pw button .hide, .pw button[aria-pressed=true] .show { display: none; }
@@ -301,88 +257,67 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
   /* ── on its way ──
      The password check takes up to a second; meanwhile the button says so and a
-     second tap does nothing, and the pip breathes, the room's light at work. */
-  form[aria-busy=true] button[type=submit] { cursor: progress; opacity: .82; }
-  form[aria-busy=true] .pip { animation: breathe .8s ease-in-out infinite alternate; }
-  @keyframes breathe { from { opacity: 1; } to { opacity: .25; } }
+     second tap does nothing. */
+  form[aria-busy=true] button[type=submit] { cursor: progress; opacity: .7; }
 
   /* ── notices ──
      Red is this page's own colour now, so a red line of text would read as
-     brand rather than as a problem. These are lit strips with a left edge — a
-     shape nothing else on the page has — and the two conditions differ in hue
-     as well: a wrong password is something you fix, a throttle is something you
-     wait out. They sit above the fields, where you read before typing again. */
+     brand rather than as a problem. These are tinted strips, and the two
+     conditions differ in hue as well: a wrong password is something you fix, a
+     throttle is something you wait out. They sit above the fields, where you
+     read before typing again. */
   .note {
     display: flex; align-items: flex-start; gap: 9px;
-    margin-top: 16px; padding: 11px 13px;
-    border-radius: 12px;
+    margin: 0; padding: 11px 13px;
+    border-radius: var(--r);
     border: 1px solid transparent;
-    border-left-width: 3px;
-    font-size: 13px; font-weight: 500; line-height: 1.45;
+    font-size: var(--f-side); font-weight: 500; line-height: 20px;
   }
-  .note svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+  .note svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
   .note.err {
     color: var(--err-ink);
     background: color-mix(in srgb, var(--ember) 14%, transparent);
-    border-color: color-mix(in srgb, var(--ember) 34%, transparent);
-    border-left-color: var(--ember);
+    border-color: color-mix(in srgb, var(--ember) 45%, transparent);
   }
   .note.wait {
     color: var(--wait-ink);
     background: color-mix(in srgb, var(--amber) 13%, transparent);
-    border-color: color-mix(in srgb, var(--amber) 30%, transparent);
-    border-left-color: var(--amber);
+    border-color: color-mix(in srgb, var(--amber) 45%, transparent);
   }
 
-  /* A quiet second way on: under the panel, an outlined text button. */
+  /* A quiet second way on: under the card, an outlined text button. */
   .alt {
-    display: flex; justify-content: center; margin-top: 14px;
+    display: flex; justify-content: center; margin-top: 20px;
   }
   .alt a, a.btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     min-height: 44px; padding: 0 16px;
-    border: 1px solid rgba(var(--lift),.16); border-radius: 12px;
-    font-size: 13px; font-weight: 500; color: var(--text); text-decoration: none;
-    background: var(--glass);
+    border: 1px solid var(--edge-in); border-radius: var(--r);
+    font-size: var(--f-side); font-weight: 500; color: var(--text); text-decoration: none;
+    background: var(--card);
     touch-action: manipulation;
-    transition: border-color 220ms ease, background 220ms ease;
+    transition: border-color var(--state) ease, background var(--state) ease;
   }
-  .alt a svg, a.btn svg { width: 15px; height: 15px; flex: none; }
+  .alt a svg, a.btn svg { width: 16px; height: 16px; flex: none; }
   @media (hover: hover) and (pointer: fine) {
       .alt a:hover, a.btn:hover {
-        border-color: color-mix(in srgb, var(--red) 55%, transparent);
-        background: var(--glass-hi);
+        border-color: color-mix(in srgb, var(--red) 70%, var(--text));
       }
   }
   .alt a:active, a.btn:active {
-    border-color: color-mix(in srgb, var(--red) 55%, transparent);
-    background: var(--glass-hi);
-    transition-duration: 60ms;
+    border-color: color-mix(in srgb, var(--red) 70%, var(--text));
+    background: linear-gradient(var(--tint), var(--tint)), var(--card);
+    transition-duration: var(--press);
   }
-  .alt a:focus-visible, a.btn:focus-visible { outline: none; border-color: var(--text); }
-
-
-  /* Touch: seven backdrop-filtered layers over an animating backdrop is the one
-     genuinely expensive thing on the launcher; there is only one here, but the
-     same reasoning applies on a phone, and the field behind is already soft. */
-  @media (hover: none) {
-    .panel::before { opacity: .3; }
-    .panel {
-      -webkit-backdrop-filter: none; backdrop-filter: none;
-      background: var(--glass-touch);
-      border-color: rgba(var(--lift),.13);
-    }
-    .panel:focus-within { background: var(--glass-touch-hi); }
-  }
+  .alt a:focus-visible, a.btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
   /* A phone turned sideways has width but no height (today's iPhones are 874-956px wide that way round). */
   @media (max-height: 560px) {
     body { padding-top: calc(14px + env(safe-area-inset-top)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
     header { margin-bottom: 12px; }
-    .mark { font-size: 24px; }
     header .app { width: 36px; height: 36px; margin-bottom: 8px; }
-    .tag { font-size: 12px; }
     label { margin-top: 12px; }
+    .panel > .note ~ label:first-of-type { margin-top: 12px; }
   }
 
   /* And a phone's own size that way round: the heading and the way to an account on the left, the form on the
@@ -397,13 +332,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
   @media (prefers-reduced-motion: reduce) {
     .field { animation: none; }
-    form[aria-busy=true] .pip { animation: none; opacity: .5; }
-    button { transition: background 220ms ease; }
-    button:focus-visible,
+    button { transition: background var(--state) ease; }
     button:active { transform: none; }
-    @media (hover: hover) and (pointer: fine) {
-        button:hover { transform: none; }
-    }
   }
 
   /* Big monitors and TVs: the page grows as a whole to fill the screen . Under zoom,
