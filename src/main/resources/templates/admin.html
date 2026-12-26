@@ -1209,21 +1209,37 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   var tabs = ['accounts', 'privileges'];
   // A switch the eye can follow: the panels change inside a view transition (see the style sheet), with
   // the slide pointing the way the tabs run. Reduced motion, or a browser without it: the plain swap.
+  // The last tab asked for wins: it ends a slide still running and shows at once, and what the earlier one still
+  // had to do is dropped.
+  var asked = null, turn = 0, moving = null;
   function switchTo(name, focus) {
+    if (moving && name === asked) return;
+    asked = name;
+    var n = ++turn, cut = moving;
+    if (cut) {
+      moving = null;
+      cut.skipTransition();
+      tabs.forEach(function (t) { document.getElementById('p-' + t).style.viewTransitionName = ''; });
+    }
     var from = tabs.filter(function (t) { return !document.getElementById('p-' + t).hidden; })[0];
-    if (from === name || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(name, focus); return; }
+    if (cut || from === name || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(name, focus); return; }
     var dir = tabs.indexOf(name) > tabs.indexOf(from) ? 1 : -1, root = document.documentElement.style;
     root.setProperty('--tx-out', (-dir * 24) + 'px');
     root.setProperty('--tx-in', (dir * 24) + 'px');
     var old = document.getElementById('p-' + from), next = document.getElementById('p-' + name);
     old.style.viewTransitionName = 'tx-page';
     try {
-      var vt = document.startViewTransition(function () {
+      var vt = moving = document.startViewTransition(function () {
+        if (n !== turn) return;
         old.style.viewTransitionName = '';
         next.style.viewTransitionName = 'tx-page';
         show(name, focus);
       });
-      vt.finished.finally(function () { next.style.viewTransitionName = ''; });
+      vt.ready.catch(function () {});   // a slide cut short says so here; nothing to do
+      vt.finished.finally(function () {
+        if (moving === vt) moving = null;
+        if (n === turn) next.style.viewTransitionName = '';
+      });
     } catch (e) { old.style.viewTransitionName = ''; show(name, focus); }
   }
   function show(name, focus) {
@@ -1244,11 +1260,44 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     });
     b.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      var next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      var at = moving ? tabs.indexOf(asked) : i;   // mid-slide the focus is still on the tab being left
+      var next = tabs[(at + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
       switchTo(next, true);
       history.replaceState(null, '', next === 'accounts' ? location.pathname : '#' + next);
     });
   });
+  // While a switch is moving the browser gives every tap to the page as a whole, not to the button under it (the
+  // iPhone sends no click at all), so a quick second tap was lost. Such a tap is matched to its button by where the
+  // finger goes down and up, and pressed for it; the click that may still follow is dropped.
+  var finger = null, pressed = null;
+  function buttonAt(x, y) {
+    if (document.querySelector('dialog[open]')) { return null; }
+    return Array.prototype.filter.call(document.querySelectorAll('.tab'), function (b) {
+      var r = b.getBoundingClientRect();
+      return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    })[0] || null;
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (!e.isPrimary) { return; }
+    pressed = null;
+    var b = e.button === 0 ? buttonAt(e.clientX, e.clientY) : null;
+    finger = b && { id: e.pointerId, b: b, x: e.clientX, y: e.clientY, moving: !!moving };
+  }, true);
+  document.addEventListener('pointerup', function (e) {
+    var f = finger;
+    if (!f || e.pointerId !== f.id) { return; }
+    finger = null;
+    if (!(f.moving || moving) || buttonAt(e.clientX, e.clientY) !== f.b || Math.hypot(e.clientX - f.x, e.clientY - f.y) > 10) { return; }
+    f.b.click();
+    pressed = { b: f.b, at: performance.now() };
+  }, true);
+  document.addEventListener('pointercancel', function () { finger = null; }, true);
+  document.addEventListener('click', function (e) {
+    if (pressed && e.isTrusted && e.detail > 0 && performance.now() - pressed.at < 500 && pressed.b.contains(e.target)) {
+      e.preventDefault(); e.stopPropagation();
+    }
+    if (e.isTrusted) { pressed = null; }
+  }, true);
   if (location.hash === '#privileges') show('privileges');
 
   // Never redraw under a finger: not while an edit panel is open or a delete is asking to be sure.
