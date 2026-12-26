@@ -63,26 +63,36 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/startup-dark.png?v=3">
 <link rel="stylesheet" href="/brand.css?v=@OSMOSIS_VERSION@">
 <style>
-  /* A plain working tool in rose and white: white tables framed on a deeper rose page, square-ish corners,
+  /* A plain working tool in rose and white: white cards with round corners on a deeper rose page, no outlines,
      every column lined up across every row. The rose comes from /brand.css (--brand, --brand-ink). */
   :root {
-    --page: #F1E2E7;          /* deep enough that each white table reads as its own block */
+    --page: #F1E2E7;          /* deep enough that each white card reads as its own block, by its fill alone */
     --card: #FFFFFF;
-    --head: #F8E7EC;          /* the table's header band */
-    --band: #FCF2F5;          /* an app's group band inside the privileges table: paler than the header */
-    --line: #E3C8D0;          /* a table's frame and its header's edge */
-    --line-soft: #F1E2E6;     /* between rows */
-    --edge: #D8B7C1;          /* a control set inside a white table: a step firmer than the table's own frame */
-    --frame: 0 1px 2px rgba(48, 23, 31, .06), 0 2px 8px rgba(48, 23, 31, .04);
+    --band: #FCF2F5;          /* the account being changed, with its panel */
+    --press-fill: #F8E7EC;    /* a row under the finger */
+    --well: #F1DFE6;          /* what is set into a card: the role choices, the track of a switch */
+    --thumb: #FFFFFF;         /* the picked part of a switch */
+    --track: #DFCCD4;         /* the tabs' track, on the page itself */
+    --hair: #EEDDE3;          /* between rows, never to the card's edge */
+    --fill: color-mix(in srgb, var(--brand-ink) 11%, transparent);        /* a quiet button */
+    --fill-2: color-mix(in srgb, var(--brand-ink) 20%, transparent);      /* the same, under the finger or asking again */
+    --danger-fill: color-mix(in srgb, var(--danger) 11%, transparent);
+    --danger-fill-2: color-mix(in srgb, var(--danger) 20%, transparent);
+    --shadow: 0 1px 2px rgba(48, 23, 31, .05), 0 8px 24px rgba(48, 23, 31, .07);
     --text: #30171F;
+    --rose-ink: var(--brand-ink);   /* small rose words */
     --soft: #74575F;
+    --soft-2: #654A52;        /* the same on the tabs' darker track */
     --on-brand: #3B1623;      /* text on a rose fill */
     --wait: #8F5400;
     --danger: #C0303B;
+    --danger-ink: #A92530;    /* red words on a red tint */
     --on-danger: #FFFFFF;     /* text on a filled red button */
     --on-wait: #FFFFFF;       /* the count on its amber badge */
-    --raise: 0 1px 2px rgba(48, 23, 31, .10), 0 6px 20px rgba(48, 23, 31, .16);   /* what floats over the page */
-    --r: 6px;                 /* one corner size for every container and button */
+    --raise: 0 1px 2px rgba(48, 23, 31, .10), 0 8px 24px rgba(48, 23, 31, .16);   /* what floats over the page */
+    --r-card: 24px;           /* every card */
+    --r-in: 14px;             /* what is set into a card */
+    --r-pill: 999px;          /* every button */
     --x: 16px;                /* one inset: every cell, heading and the header line up on it */
     /* Type: five sizes, three weights (400, 500, 600). */
     --f-title: 22px; --f-body: 15px; --f-side: 14px; --f-note: 13px; --f-cap: 12px;
@@ -94,17 +104,25 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #160A0E;
-      --card: #28161B;
-      --head: #361B24;
-      --band: #301920;
-      --line: #55333E;
-      --line-soft: #3B222A;
-      --edge: #623D49;
-      --frame: 0 1px 2px rgba(0, 0, 0, .4);
+      --card: #321D24;
+      --band: #3F2730;
+      --press-fill: #452B35;
+      --well: #190B11;
+      --thumb: #5F3A48;
+      --track: #321D24;
+      --hair: #4A2F39;
+      --fill: color-mix(in srgb, var(--brand-ink) 24%, transparent);
+      --fill-2: color-mix(in srgb, var(--brand-ink) 38%, transparent);
+      --danger-fill: color-mix(in srgb, var(--danger) 18%, transparent);
+      --danger-fill-2: color-mix(in srgb, var(--danger) 30%, transparent);
+      --shadow: none;
       --text: #F6E9EC;
-      --soft: #B4969E;
+      --rose-ink: #F09AB8;
+      --soft: #BFA3AB;
+      --soft-2: #BFA3AB;
       --wait: #F0B04A;
       --danger: #FF7C86;
+      --danger-ink: #FFA3AA;
       --on-danger: #3A070D;
       --on-wait: #3A2400;
       --raise: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .55);
@@ -145,52 +163,54 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   }
   html.ios-app .page { padding-top: calc(clamp(16px, 4vw, 40px) + max(env(safe-area-inset-top), var(--safe-top-last, 0px)) + 1.75rem); }
 
-  /* Header: logo and title on the left edge, sign-out on the right; the tabs under it carry the rule. */
+  /* Header: logo and title on the left edge, Invite on the right, all on the page itself. */
   .top { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; }
   .top .logo { width: 28px; height: 28px; flex: none; display: block; }
   h1 { margin: 0; flex: 1; font-size: var(--f-title); font-weight: 600; letter-spacing: -.015em; line-height: 28px; }
 
-  /* Buttons: one height, one corner, one border. */
+  /* Buttons: capsules with a fill and no outline. Quiet ones carry a tint of the rose, the main one is filled. */
   button, .btn { font: inherit; }
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    height: 36px; padding: 0 12px; border-radius: var(--r);
-    font-size: var(--f-side); font-weight: 500; line-height: 1; text-decoration: none; white-space: nowrap;
-    color: var(--text); background: var(--card);
-    border: 1px solid var(--line); cursor: pointer;
+    position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; padding: 0 15px; border: 0; border-radius: var(--r-pill);
+    font-size: var(--f-side); font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap;
+    color: var(--text); background: var(--fill); cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background var(--state) ease, border-color var(--state) ease, color var(--state) ease;
+    transition: background var(--state) ease, color var(--state) ease;
   }
-  .table .btn { border-color: var(--edge); }
   .btn svg { width: 16px; height: 16px; flex: none; }
-  .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
-  .btn.danger { color: var(--danger); }
-  .btn.sure { background: var(--head); border-color: var(--brand-ink); }   /* asking once more */
-  .btn.danger.sure { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
-  .btn.open { background: var(--head); border-color: var(--brand); }
-  .btn.done { color: var(--brand-ink); border-color: var(--brand); }
+  .btn.primary { background: var(--brand); color: var(--on-brand); }
+  .btn.danger { color: var(--danger-ink); background: var(--danger-fill); }
+  .btn.sure, .btn.open { background: var(--fill-2); }   /* asking once more; its panel is open */
+  .btn.danger.sure { background: var(--danger); color: var(--on-danger); }
+  .btn.done { color: var(--rose-ink); }
   .btn[disabled] { opacity: .45; cursor: default; }
   .btn:focus-visible, input:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) {
-    .btn:not([disabled]):hover { border-color: var(--brand-ink); }
-    .btn.primary:not([disabled]):hover { filter: brightness(1.04); }
-    .btn.danger:not([disabled]):hover { border-color: var(--danger); }
-    .row:hover > .cells { background: color-mix(in srgb, var(--head) 45%, transparent); }
+    .btn:not([disabled]):hover { background: var(--fill-2); }
+    .btn.primary:not([disabled]):hover { background: var(--brand); filter: brightness(1.04); }
+    .btn.danger:not([disabled]):hover { background: var(--danger-fill-2); }
+    .btn.danger.sure:not([disabled]):hover { background: var(--danger); }
+    .row:hover > .cells { background: color-mix(in srgb, var(--press-fill) 45%, transparent); }
   }
-  .btn:not([disabled]):active { background: var(--head); border-color: var(--brand-ink); transition-duration: var(--press); }
+  .btn:not([disabled]):active { background: var(--fill-2); transition-duration: var(--press); }
+  .btn.danger:not([disabled]):active { background: var(--danger-fill-2); }
   .btn.primary:not([disabled]):active { filter: brightness(.96); background: var(--brand); }
-  .btn.danger.sure:active { background: var(--danger); }
+  .btn.danger.sure:not([disabled]):active { background: var(--danger); }
   @media (pointer: coarse) { .btn { height: 44px; } }
 
-  /* Tabs: plain words on one rule, the open one underlined in the rose. */
-  .tabs { display: flex; gap: 4px; margin: 0 0 24px; border-bottom: 1px solid var(--line); }
+  /* Tabs: one switch, a capsule track with the open tab as its raised capsule. Each tab is the track's full
+     height to the finger; the capsule is drawn 4px inside it. */
+  .tabs { display: flex; margin: 0 0 24px; border-radius: var(--r-pill); background: var(--track); }
   .tab {
-    display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 var(--x); margin-bottom: -1px;
-    font-size: var(--f-body); font-weight: 600; line-height: 20px; color: var(--soft); background: none; border: 0; border-bottom: 3px solid transparent;
-    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--state) ease, border-color var(--state) ease, background var(--state) ease;
+    position: relative; z-index: 0; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 8px;
+    font-size: var(--f-body); font-weight: 600; line-height: 20px; color: var(--soft-2); background: none; border: 0; border-radius: var(--r-pill);
+    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--state) ease;
   }
-  .tab:first-child { padding-left: 0; }
-  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--brand-ink); }
+  .tab::before { content: ""; position: absolute; z-index: -1; inset: 4px; border-radius: var(--r-pill); background: transparent;
+    transition: background var(--state) ease; }
+  .tab[aria-selected="true"] { color: var(--text); }
+  .tab[aria-selected="true"]::before { background: var(--thumb); box-shadow: var(--shadow); }
   .tab:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
   .tab .count {
     display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px;
@@ -199,25 +219,29 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .tab .count[hidden] { display: none; }
   @media (hover: hover) and (pointer: fine) { .tab:hover { color: var(--text); } }
   /* Pressed: a faint wash too, so even the open tab answers the finger. */
-  .tab:active { color: var(--text); background: var(--head); transition-duration: var(--press); }
+  .tab:active { color: var(--text); }
+  .tab:active::before { background: var(--fill); transition-duration: var(--press); }
+  .tab[aria-selected="true"]:active::before { background: color-mix(in srgb, var(--thumb) 80%, var(--track)); }
   [role="tabpanel"][hidden] { display: none; }
 
   /* Privileges: a grid like GitHub's and Slack's roles tables. One row per privilege, one column per role
      with a tick, so every mark sits in a fixed place; a risk mark leads the row (never trails text of varying
-     length). The header with the role names stays on screen while the list scrolls. */
-  .privs .table { overflow: visible; }
+     length). Each app is a card of its own under its name; the role names stay on screen while the list scrolls. */
+  .privs .table { overflow: visible; background: none; border-radius: 0; box-shadow: none; }
   .privs .cols { grid-template-columns: 20px minmax(0, 1fr) repeat(var(--roles, 2), 76px); column-gap: 12px; }
-  .privs .thead { position: sticky; top: 0; z-index: 1; height: 44px; border-radius: var(--r) var(--r) 0 0; }
-  /* Once stuck, a solid band of page colour fills the space above it, so no row shows through there. */
-  .privs .thead.stuck { border-radius: 0; }
-  .privs .thead.stuck::before { content: ""; position: absolute; left: -1px; right: -1px; bottom: 100%; height: 160px; background: var(--page); }
+  .privs .thead { position: sticky; top: 0; z-index: 2; height: 40px; background: var(--page); }
+  /* Once stuck, page colour fills the space above it, and the rows fade out under it instead of meeting an edge. */
+  .privs .thead::after { left: 0; right: 0; top: 100%; bottom: auto; height: 20px; pointer-events: none;
+    background: linear-gradient(var(--page), transparent); opacity: 0; }
+  .privs .thead.stuck::after { opacity: 1; }
+  .privs .thead.stuck::before { content: ""; position: absolute; left: -12px; right: -12px; bottom: 100%; height: 160px; background: var(--page); }
   .privs .rh, .privs .mark { justify-self: center; }
-  .privs .rh { color: var(--brand-ink); }
-  .group { min-height: 34px; display: flex; align-items: center; padding: 0 var(--x); background: var(--band);
-    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-soft);
-    font-size: var(--f-cap); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-ink); }
-  .rows > .group:first-child { border-top: 0; }
-  .group + .row { border-top: 0; }
+  .privs .rh { color: var(--rose-ink); }
+  .app + .app { margin-top: 20px; }
+  .group { display: block; padding: 0 var(--x) 8px;
+    font-size: var(--f-cap); font-weight: 600; line-height: 18px; letter-spacing: .06em; text-transform: uppercase; color: var(--rose-ink); }
+  .app > .rows { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; }
+  .privs .row { --from: calc(var(--x) + 32px); }   /* past the risk mark, where the words start */
   .privs .cells { min-height: 64px; }
   .what2 { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .does { font-size: var(--f-body); font-weight: 500; line-height: 20px; }
@@ -234,7 +258,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .privs .rh, .privs .mark { transition: opacity var(--state) ease; }
   .privs .dim { opacity: .25; }
   @media (prefers-reduced-motion: reduce) { .privs .rh, .privs .mark { transition: none; } }
-  .key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 12px var(--x); border-top: 1px solid var(--line);
+  .key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 16px var(--x) 0;
     font-size: var(--f-note); color: var(--soft); }
   .key span { display: inline-flex; align-items: center; gap: 6px; }
   .key svg { width: 16px; height: 16px; flex: none; }
@@ -258,21 +282,24 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .waiting[hidden] + section { margin-top: 0; }
 
   /* The table. Header and rows share one column template, so every value sits under its heading. */
-  .table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; box-shadow: var(--frame); }
-  .waiting .table { border-color: color-mix(in srgb, var(--wait) 45%, var(--line)); }
+  .table { background: var(--card); border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) 196px 128px 40px; align-items: center; column-gap: 16px; padding: 0 var(--x); }
   .waiting .cols { grid-template-columns: minmax(0, 1fr) 128px; }
   .waiting .cells .for, .waiting .cells .acts { grid-column: 1 / -1; }
+  .waiting .cells { padding-top: 14px; padding-bottom: 16px; }
   .waiting .cells .for { margin-top: 10px; }
   .waiting .cells .acts { margin-top: 8px; }
   .thead {
-    height: 36px; background: var(--head); border-bottom: 1px solid var(--line);
+    position: relative; height: 40px;
     font-size: var(--f-cap); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
   }
   .thead .end, .cells .end { justify-self: end; }
   .rows { list-style: none; margin: 0; padding: 0; }
-  .row { border-top: 1px solid var(--line-soft); }
-  .row:first-child { border-top: 0; }
+  /* A hairline between rows only: from where the words start to 16px short of the right edge. */
+  .row { position: relative; }
+  .row + .row::after, .thead::after { content: ""; position: absolute; top: 0; left: var(--from, var(--x)); right: var(--x); height: 1px;
+    background: var(--hair); pointer-events: none; }
+  .thead::after { top: auto; bottom: 0; }
   .cells { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
   .name { font-size: var(--f-body); font-weight: 600; overflow-wrap: anywhere; }
   .meta { display: contents; }
@@ -284,68 +311,76 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   /* Under two days left: amber, so whoever needs more time stands out at a glance. */
   .left.soon { color: var(--wait); font-weight: 600; }
   .left.tries { color: var(--danger); font-weight: 600; }
-  .left.ended { height: 22px; padding: 0 7px; border-radius: 4px; font-size: var(--f-cap); font-weight: 600; letter-spacing: .04em;
-    color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); }
+  .left.ended { color: var(--danger); font-weight: 600; }
 
-  /* For how long: four firm segments in one hairline box, the picked one filled. */
+  /* For how long: one switch, a capsule track with the picked length as its raised capsule. */
   .for { margin: 0; padding: 0; border: 0; min-width: 0; }
   .for legend { padding: 0 0 6px; }
-  .seg { display: flex; border: 1px solid var(--edge); border-radius: var(--r); overflow: hidden; background: var(--card); }
+  .seg { display: flex; border-radius: var(--r-pill); background: var(--well); }
   /* Each choice says where it ends: what it is on top, the end date it gives under it. "1 week" means a week from
      today, not a week more, so the date keeps anyone from shortening a guest's time by accident. */
   .seg label { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 2px; min-height: 52px; padding: 6px 2px; font-size: var(--f-side); font-weight: 500; line-height: 18px; color: var(--soft); cursor: pointer; white-space: nowrap;
-    border-left: 1px solid var(--edge); -webkit-tap-highlight-color: transparent; transition: background var(--state) ease, color var(--state) ease; }
-  .seg label:first-child { border-left: 0; }
-  .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-  /* Picked: filled and underlined, same weight, so no segment changes width. */
-  .seg label:has(input:checked) { background: var(--head); color: var(--brand-ink); box-shadow: inset 0 -2px 0 var(--brand-ink); }
+    margin: 4px 0; border-radius: var(--r-pill); min-height: 46px; padding: 5px 2px; font-size: var(--f-side); font-weight: 500; line-height: 18px; color: var(--soft); cursor: pointer; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent; transition: background var(--state) ease, color var(--state) ease; }
+  .seg label:first-child { margin-left: 4px; }
+  .seg label:last-child { margin-right: 4px; }
+  .seg input { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); margin: 0; opacity: 0; cursor: pointer; }
+  /* Picked: raised, same weight, so no segment changes width. */
+  .seg label:has(input:checked) { background: var(--thumb); color: var(--text); box-shadow: var(--shadow); }
   .seg .on-date { font-size: var(--f-cap); font-weight: 500; line-height: 16px; color: var(--soft); }
   .seg label:has(input:checked) .on-date { color: var(--text); }
-  .seg label:has(input:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: -3px; }
-  .seg label:active { background: var(--head); transition-duration: var(--press); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
+  .seg label:not(:has(input:checked)):active { background: var(--fill); transition-duration: var(--press); }
   .span { padding-top: 14px; }
   .span[hidden] { display: none; }
   .when { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: var(--f-side); white-space: nowrap; }
   .when svg { width: 14px; height: 14px; flex: none; }
   .acts { display: flex; gap: 8px; justify-self: end; }
   .lock { display: inline-flex; justify-content: center; color: var(--soft); }
-  /* The edit button is a square pencil; the owner's lock sits centred in that same width, so all line up. */
+  /* The edit button is a round pencil; the owner's lock sits centred in that same width, so all line up. */
   .lock, .cells > .btn.end { width: 36px; padding: 0; }
   @media (pointer: coarse) { .lock, .cells > .btn.end { width: 44px; } }
   .lock svg { width: 16px; height: 16px; }
 
-  /* A role: small caps in a square outline, the same everywhere it appears. */
+  /* A role: a dot and its name in small caps, no box, the same everywhere it appears (a button always sits near it). */
   .tag {
-    display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 4px;
+    display: inline-flex; align-items: center; gap: 6px; height: 22px;
     font-size: var(--f-cap); font-weight: 600; letter-spacing: .04em; line-height: 1; white-space: nowrap;
-    color: var(--brand-ink); background: var(--head); border: 1px solid color-mix(in srgb, var(--brand) 55%, var(--line));
+    color: var(--rose-ink);
   }
-  .tag.none { color: var(--soft); background: transparent; border-color: var(--line); }
+  .tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: currentColor; }
+  .tag.none { color: var(--soft); }
 
   /* Edit panel: opens under its row, the role choices first, then the account's other actions. */
-  .edit { padding: 4px var(--x) var(--x); border-top: 1px solid var(--line-soft); }
-  /* The account being edited and its panel are one block: a rose bar down the left edge, one shared tint, and the
-     table's firm line above and below it, so it reads apart from the rows around it. */
+  .edit { padding: 0 var(--x) var(--x); }
+  /* The account being edited and its panel are one block: one shared tint from edge to edge and a round-ended rose
+     bar down its left, so it reads apart from the rows around it. */
   .row.member > .cells { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .row:has(> .edit) { position: relative; background: var(--band); border-top-color: var(--line); }
-  .row:has(> .edit) + .row { border-top-color: var(--line); }
-  .row:has(> .edit)::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--brand); z-index: 1; }
+  .row:has(> .edit) { background: var(--band); }
+  .row:has(> .edit)::after, .row:has(> .edit) + .row::after { display: none; }
+  .row:has(> .edit)::before { content: ""; position: absolute; left: 5px; top: 18px; bottom: 18px; width: 3px; border-radius: 2px; background: var(--brand); z-index: 1; }
   .row:has(> .edit) > .cells { background: transparent; }
-  .row.member > .cells:active { background: var(--head); }
+  .row.member > .cells:active { background: var(--press-fill); }
   .edit[hidden] { display: none; }
   /* Opening and closing, the panel's height glides so the rows below move with it instead of jumping. */
   .sliding { overflow: hidden; }
 
   /* Sign out: a rare action, so it sits at the end of the accounts, not in the header's corner. */
   .leave { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; }
-  .leave .btn { width: 100%; justify-content: flex-start; padding: 0 var(--x); }
+  /* On a phone the two are rows of one card, like the accounts above them. */
+  @media (max-width: 719px) and (orientation: portrait), (max-width: 719px) and (min-height: 481px) {
+    .leave { display: block; background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; }
+    .leave .btn { width: 100%; height: 52px; justify-content: flex-start; gap: 12px; padding: 0 var(--x); border-radius: 0; background: none; font-size: var(--f-body); }
+    .leave .btn + .btn::after { content: ""; position: absolute; top: 0; left: calc(var(--x) + 28px); right: var(--x); height: 1px; background: var(--hair); }
+    .leave .btn.sure, .leave .btn:not([disabled]):active { background: var(--press-fill); }
+    .leave .btn:focus-visible { outline-offset: -4px; border-radius: var(--r-card); }
+  }
 
   /* What a change did, said once at the bottom for a moment. */
   .toast {
     position: fixed; z-index: 30; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 32px);
     bottom: calc(env(safe-area-inset-bottom) + 64px);
-    display: flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: var(--r);
+    display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: var(--r-card);
     font-size: var(--f-side); font-weight: 600; color: var(--page); background: var(--text); box-shadow: var(--raise);
     opacity: 0; transform: translateY(8px); pointer-events: none;
     transition: opacity var(--state) ease, transform var(--state) var(--in);
@@ -354,21 +389,23 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .toast svg { width: 16px; height: 16px; flex: none; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 12px 0 8px; font-size: var(--f-note); font-weight: 600; line-height: 18px; color: var(--text); }
+  /* The roles to pick from: rows of one block set into the panel. */
   .opt {
-    display: grid; grid-template-columns: 20px 112px minmax(0, 1fr); align-items: center; column-gap: 12px;
-    min-height: 44px; padding: 0 12px; margin-top: -1px;
-    background: var(--card); border: 1px solid var(--edge); cursor: pointer;
+    position: relative; display: grid; grid-template-columns: 20px 112px minmax(0, 1fr); align-items: center; column-gap: 12px;
+    min-height: 48px; padding: 0 14px;
+    background: var(--well); cursor: pointer;
   }
-  .opt:first-of-type { border-radius: var(--r) var(--r) 0 0; margin-top: 0; }
-  .opt:last-of-type { border-radius: 0 0 var(--r) var(--r); }
-  .opt:has(input:checked) { position: relative; border-color: var(--brand); background: var(--head); }
+  .opt + .opt::before { content: ""; position: absolute; top: 0; left: 46px; right: 14px; height: 1px; background: color-mix(in srgb, var(--soft) 24%, transparent); }
+  .opt:first-of-type { border-radius: var(--r-in) var(--r-in) 0 0; }
+  .opt:last-of-type { border-radius: 0 0 var(--r-in) var(--r-in); }
+  .opt:active { background: color-mix(in srgb, var(--brand) 14%, var(--well)); }
   .opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-ink); }
   .opt .tag { justify-self: start; }
   .opt .what { color: var(--soft); font-size: var(--f-side); }
   .edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
   .edit-bar .gap { flex: 1; }
 
-  .empty { margin: 0; padding: 18px var(--x); color: var(--soft); font-size: var(--f-side); border-top: 1px solid var(--line-soft); }
+  .empty { margin: 0; padding: 18px var(--x); color: var(--soft); font-size: var(--f-side); }
   .empty[hidden] { display: none; }
 
   /* A problem (no connection, a change that didn't save) sits over the bottom of the screen, where the thumb is,
@@ -377,9 +414,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     position: fixed; z-index: 31; left: 0; right: 0; width: calc(100% - 32px); max-width: 560px; margin: 0 auto;
     bottom: calc(env(safe-area-inset-bottom) + 64px);
     display: flex; align-items: center; gap: 10px;
-    padding: 12px var(--x); border-radius: var(--r);
-    font-size: var(--f-side); font-weight: 500; color: var(--danger);
-    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line)); background: var(--card); box-shadow: var(--raise);
+    padding: 13px var(--x); border-radius: var(--r-card);
+    font-size: var(--f-side); font-weight: 500; color: var(--danger-ink);
+    background: color-mix(in srgb, var(--danger) 16%, var(--card)); box-shadow: var(--raise);
     opacity: 0; transform: translateY(8px); visibility: hidden;
     transition: opacity var(--state) ease, transform var(--state) var(--in), visibility 0s linear var(--state);
   }
@@ -391,8 +428,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   /* Asks once, in the home-screen app only, to turn Admin's own sign-up notifications on. */
   .ask {
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 16px;
-    padding: 10px 10px 10px var(--x); border-radius: var(--r);
-    background: var(--card); border: 1px solid var(--line); box-shadow: var(--frame);
+    padding: 12px 12px 12px var(--x); border-radius: var(--r-card);
+    background: var(--card); box-shadow: var(--shadow);
   }
   .ask[hidden] { display: none; }
   .ask > svg { width: 18px; height: 18px; flex: none; color: var(--brand-ink); }
@@ -409,16 +446,15 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     .waiting .cells .for { grid-column: 1 / -1; grid-row: 3; margin-top: 6px; }
     .waiting .cells .acts { grid-column: 1 / -1; grid-row: 4; justify-self: stretch; margin-top: 4px; }
     .waiting .acts .btn.primary { flex: 1; }
-    .opt { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; padding: 10px 12px; }
+    .opt { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; padding: 10px 14px; }
     .opt .tag { justify-self: start; }
     .opt .what { grid-column: 2; }
     .privs .thead { display: grid; }
     /* Three roles on a phone: slim columns and a tighter heading, so what a privilege allows keeps most of the row. */
     .privs .cols { grid-template-columns: 18px minmax(0, 1fr) repeat(var(--roles, 3), 54px); column-gap: 6px; padding-right: 8px; }
+    .privs .row { --from: calc(var(--x) + 24px); }
     .privs .rh { font-size: var(--f-cap); letter-spacing: 0; }
     .privs .cells .what2, .privs .cells .risk, .privs .cells .mark { grid-row: auto; }
-    .tab { flex: 1; justify-content: center; padding: 0 8px; }
-    .tab:first-child { padding-left: 8px; }
     .edit-bar .gap { flex-basis: 100%; height: 0; }
     .edit-bar .btn { flex: 1; }
   }
@@ -445,7 +481,6 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
      their bottom edge when they are taller than the window: the script sets --pin). Sign out is just a button. */
   @media (min-width: 720px) {
     #p-accounts { position: sticky; top: var(--pin, 16px); }
-    .leave .btn { width: auto; }
   }
   /* A computer's full table (1440px and wider): privileges get the wider side and one line each, the plain words
      and the privilege's own name in columns of their own, so the list is a fifth shorter. */
@@ -478,9 +513,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     .waiting[hidden] + section > h2, .privs > h2.side { display: block; }
     .code { font-size: var(--f-cap); }
     .leave { margin-top: 12px; flex-wrap: nowrap; gap: 8px; }
-    .leave .btn { width: auto; flex: 1 1 auto; justify-content: center; padding: 0 8px; }
+    .leave .btn { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
+    .waiting .acts .btn { padding: 0 12px; }
     #invite { position: fixed; z-index: 5; right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
-      height: 48px; padding: 0 18px; background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600;
+      height: 48px; padding: 0 18px; background: var(--brand); color: var(--on-brand);
       box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
     /* An account being changed has the corner to itself. */
     .wrap:has(.edit:not([hidden])) #invite { display: none; }
@@ -1168,11 +1204,16 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     privList.parentNode.style.setProperty('--roles', String(names.length || 1));
     while (privHead.children.length > 3) privHead.removeChild(privHead.lastChild);
     names.forEach(function (r) { var h = el('span', 'rh', r.toUpperCase()); h.setAttribute('data-role', r); privHead.appendChild(h); });
-    var items = [], app = null, wide = false, own = false;
+    var items = [], app = null, rows = null, wide = false, own = false;
     privs.forEach(function (p) {
       if (p.app !== app) {
         app = p.app;
-        items.push(el('li', 'group', app));
+        // Each app: its name on the page, its privileges as rows of one card under it.
+        var set = el('li', 'app');
+        set.appendChild(el('span', 'group', app));
+        rows = el('ul', 'rows');
+        set.appendChild(rows);
+        items.push(set);
       }
       var li = el('li', 'row');
       var c = el('div', 'cols cells');
@@ -1194,7 +1235,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
         c.appendChild(m);
       });
       li.appendChild(c);
-      items.push(li);
+      rows.appendChild(li);
     });
     privList.replaceChildren.apply(privList, items);
     showRole(shownRole);
