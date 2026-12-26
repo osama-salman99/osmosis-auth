@@ -139,6 +139,12 @@ public class LoginController {
         }
     }
 
+    // The same logo as Health keeps it, in the look the page asks for (Site.iconCopy); null when there is no copy.
+    @ModelAttribute("goingToCopy")
+    public String goingToCopy(@RequestParam(required = false) String next) {
+        return site.iconCopy(site.checkedNext(next));
+    }
+
     @GetMapping("/")
     public String form(@RequestParam(required = false) String next,
                        @RequestParam(required = false) String error,

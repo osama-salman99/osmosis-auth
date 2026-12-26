@@ -62,6 +62,27 @@ class CustomDomainLoginTest {
                 .andExpect(content().string(containsString(">Sign in</h1>")));
     }
 
+    // The page asks for the logo in the look it is in, already decided, and never leaves that to the picture.
+    @Test
+    void asksForTheLogoInThePagesOwnLook() throws Exception {
+        for (String[] app : new String[][] {
+                {"https://notes.example.org/x", "notes"}, {"https://orders.example.org/", "orders-app"},
+                {"https://admin.example.org/", "admin"}, {"https://example.org/", "osmosis-index"}}) {
+            String copy = "https://health.example.org/icons/" + app[1] + ".svg?look=";
+            mvc.perform(get("/").param("next", app[0])).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("srcset=\"" + copy + "dark\"")))
+                    .andExpect(content().string(containsString("src=\"" + copy + "light\"")))
+                    .andExpect(content().string(containsString("href=\"" + copy + "dark\"")))
+                    .andExpect(content().string(containsString("href=\"" + copy + "light\"")));
+        }
+        // Health keeps no copy of these: the app's own file, as before.
+        for (String own : new String[] {"https://coder.example.org", "https://a.b.example.org"}) {
+            mvc.perform(get("/").param("next", own + "/")).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("src=\"" + own + "/favicon.svg\"")))
+                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("look="))));
+        }
+    }
+
     @Test
     void refusesNextAnywhereElse() throws Exception {
         mvc.perform(get("/").param("next", "https://example.test/"))

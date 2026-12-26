@@ -106,4 +106,13 @@ class PageCacheTest {
         mvc.perform(AdminDashboardTest.onAuth(get("/favicon.svg"))).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", refresh));
     }
+
+    /** Admin's logo is drawn in the page itself, which paints it right for its look; a picture picked for itself. */
+    @Test
+    void adminsLogoIsPartOfThePage() throws Exception {
+        mvc.perform(AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.owner())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("<svg class=\"logo\" aria-hidden=\"true\"")))
+                .andExpect(content().string(containsString("@media (prefers-color-scheme:dark){.i{color:")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("<img src=\"/favicon.svg"))));
+    }
 }

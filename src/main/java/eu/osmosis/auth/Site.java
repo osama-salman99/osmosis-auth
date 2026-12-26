@@ -2,6 +2,7 @@ package eu.osmosis.auth;
 
 import java.net.URI;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -102,6 +103,32 @@ public class Site {
         String under = h.substring(0, h.length() - sub.length());
         int dot = under.indexOf('.');
         return (dot < 0 ? under : under.substring(0, dot)) + ":*";
+    }
+
+    // Health files each app's icon under the app's service name; these are the hosts whose first part is another word.
+    private static final Map<String, String> SERVICE_OF = Map.of(
+            "home", "home-app", "orders", "orders-app", "media", "media-app", "transport", "transport-service",
+            "session", "session-controller", "health", "vps-health", "auth", "osmosis-auth");
+
+    /**
+     * Where Health keeps its copy of the icon of the app at {@code dest}, or null when it keeps none of that app's own
+     * (another site, a workspace such as Coder). Asked for with {@code ?look=dark} or {@code ?look=light} the copy has
+     * its colour already decided, so it always matches the page around it.
+     */
+    public String iconCopy(String dest) {
+        String h;
+        try {
+            h = host(dest);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        String app;
+        if (h.equals(adminHost)) app = "admin";
+        else if (h.equals(domain)) app = "osmosis-index";
+        else if (h.endsWith("." + domain)) app = h.substring(0, h.length() - domain.length() - 1);
+        else return null;
+        if (!app.matches("[a-z0-9-]+") || app.equals("coder")) return null;
+        return "https://health." + domain + "/icons/" + SERVICE_OF.getOrDefault(app, app) + ".svg";
     }
 
     /**

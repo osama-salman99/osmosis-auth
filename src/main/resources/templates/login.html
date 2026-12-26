@@ -24,7 +24,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <!-- Manrope, served from here: no visitor's address goes to Google, and nothing outside waits before the first paint. -->
 <link rel="preload" href="/fonts/manrope-v23-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" as="image" th:if="${goingToIcon}" th:href="${goingToIcon}" href="/favicon.svg">
+<link rel="preload" as="image" th:if="${goingToCopy}" th:href="${goingToCopy} + '?look=dark'" media="(prefers-color-scheme: dark)" href="/favicon.svg">
+<link rel="preload" as="image" th:if="${goingToCopy}" th:href="${goingToCopy} + '?look=light'" media="not all and (prefers-color-scheme: dark)" href="/favicon.svg">
+<link rel="preload" as="image" th:if="${goingToIcon} and ${goingToCopy} == null" th:href="${goingToIcon}" href="/favicon.svg">
 <style>@font-face { font-family: 'Manrope'; src: url('/fonts/manrope-v23-latin.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }</style>
 <style th:fragment="glass-style">
   /* ── Atmosphere ─────────────────────────────────────────────────────────
@@ -156,7 +158,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   header { margin-bottom: clamp(18px, 3.4vw, 28px); }
   .mark { font-size: var(--f-title); font-weight: 800; letter-spacing: -.03em; line-height: 1.2; margin: 0; }
   .tag { margin: 6px 0 0; font-size: var(--f-side); font-weight: 400; color: var(--soft); }
-  /* The sign-in page leads with where you are going: that app's own logo, from its favicon. */
+  /* The sign-in page leads with where you are going: that app's own logo, from its favicon.
+     The page picks the dark or the light drawing, and picks again when the phone changes: a picture left to pick for
+     itself was sometimes drawn in its light-page colour on a dark page on the iPhone. */
+  header picture { display: contents; }
   header .app { display: block; width: 48px; height: 48px; margin: 0 0 14px; }
   /* ── the one card ── */
   .panel {
@@ -352,7 +357,12 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
 <div class="wrap">
   <header>
-    <img class="app" th:if="${goingToIcon}" th:src="${goingToIcon}" src="/favicon.svg" alt="" width="48" height="48" onerror="this.remove()">
+    <!--/* No copy at Health after all: the app's own file; that missing too: no logo. */-->
+    <picture th:if="${goingToIcon}">
+      <source th:if="${goingToCopy}" th:srcset="${goingToCopy} + '?look=dark'" media="(prefers-color-scheme: dark)">
+      <img class="app" th:src="${goingToCopy} != null ? ${goingToCopy} + '?look=light' : ${goingToIcon}" src="/favicon.svg" th:data-own="${goingToIcon}" alt="" width="48" height="48"
+        onerror="var s = this.parentNode.querySelector('source'); if (s) { s.remove(); this.src = this.dataset.own; } else { this.remove(); }">
+    </picture>
     <h1 class="mark" th:text="${goingTo} != null ? 'Sign in to ' + ${goingTo} : 'Sign in'">Sign in</h1>
   </header>
 

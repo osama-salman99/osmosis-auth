@@ -110,7 +110,7 @@ class SignupTest {
         mvc.perform(get("/").param("next", "https://notes.example.test/"))
                 .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))
                 .andExpect(content().string(Matchers.containsString("Sign in to Notes")))
-                .andExpect(content().string(Matchers.containsString("src=\"https://notes.example.test/favicon.svg\"")))
+                .andExpect(content().string(Matchers.containsString("data-own=\"https://notes.example.test/favicon.svg\"")))
                 .andExpect(content().string(Matchers.containsString("data-busy=")));
         mvc.perform(get("/signup"))
                 .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))

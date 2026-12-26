@@ -147,7 +147,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
   /* Header: logo and title on the left edge, sign-out on the right; the tabs under it carry the rule. */
   .top { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; }
-  .top img { width: 28px; height: 28px; flex: none; display: block; }
+  .top .logo { width: 28px; height: 28px; flex: none; display: block; }
   h1 { margin: 0; flex: 1; font-size: var(--f-title); font-weight: 600; letter-spacing: -.015em; line-height: 28px; }
 
   /* Buttons: one height, one corner, one border. */
@@ -519,7 +519,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <div class="page">
 <div class="wrap">
   <header class="top">
-    <img src="/favicon.svg?v=@OSMOSIS_VERSION@" alt="" width="28" height="28">
+    <th:block th:utext="${logo}"></th:block>
     <h1>Admin</h1>
     <button class="btn" type="button" id="invite" th:data-url="${inviteUrl}" data-url="/signup" title="Send someone the link to ask for an account">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20a6 6 0 0 1 12 0"></path><path d="M19 8v6"></path><path d="M16 11h6"></path></svg>

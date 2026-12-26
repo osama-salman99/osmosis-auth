@@ -57,6 +57,10 @@ public class AdminController {
     private final String owner;
     private final Site site;
     private final Access access;
+    // Admin's logo as part of the page: the favicon's own drawing and colours, which the page itself then paints for
+    // the look it is in. As a picture it picked by itself, on the iPhone sometimes the light-page colour on dark.
+    static final String LOGO = logo();
+
     private final UserStore store;
     private final WebPush push;
     private final PushStore phones;
@@ -76,6 +80,15 @@ public class AdminController {
         this.phones = phones;
         this.throttle = throttle;
         this.ownerSignOut = ownerSignOut;
+    }
+
+    private static String logo() {
+        try {
+            String svg = new ClassPathResource("admin/favicon.svg").getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            return svg.substring(svg.indexOf("<svg")).strip().replaceFirst("<svg ", "<svg class=\"logo\" aria-hidden=\"true\" ");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     // Wrong passwords new devices tried at an account this hour, and whether that has locked new
@@ -101,6 +114,7 @@ public class AdminController {
         ModelAndView mv = new ModelAndView("admin");
         mv.addObject("csrf", csrfToken(cookie));
         mv.addObject("owner", owner);
+        mv.addObject("logo", LOGO);
         mv.addObject("inviteUrl", site.loginUrl() + "signup");
         mv.addObject("signOutUrl", site.logoutUrl(site.adminUrl()));
         return mv;
