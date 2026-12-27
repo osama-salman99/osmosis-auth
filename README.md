@@ -99,7 +99,10 @@ when it last signed in, and lets the owner:
 Here each change counts at once; the services keep the login's answer for up to 15 seconds, so a
 role taken away or a sign-out reaches them within that.
 
-Signing out (`/logout`) ends that sign-in on the server too: the cookie is listed (only its SHA-256, until
+A link to `/logout` signs out at once when it is followed on one of the domain's own sites; from anywhere else
+(another site, a message, a typed address) it asks first, so nobody else's link can sign you out.
+
+Signing out ends that sign-in on the server too: the cookie is listed (only its SHA-256, until
 it would have run out) in the `signed_out_cookies` table, and the login refuses it from then on, the
 owner's included, so a copy of it left anywhere is worth nothing. Other devices stay signed in.
 

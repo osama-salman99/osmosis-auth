@@ -17,7 +17,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <meta name="theme-color" content="#ECE4F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title th:text="${kind} == 'noaccess' ? 'No access' : (${kind} == 'ended' ? 'Access ended' : 'Request sent')">Request sent</title>
+<title th:text="${kind} == 'signout' ? 'Sign out' : (${kind} == 'noaccess' ? 'No access' : (${kind} == 'ended' ? 'Access ended' : 'Request sent'))">Request sent</title>
 <!-- Absolute: this page is also shown on other hosts (Coder, through /verify), where a relative
      address would ask that host, behind the same wall, for the files. -->
 <link rel="stylesheet" th:href="${assets} + 'brand.css?v=@OSMOSIS_VERSION@'" href="/brand.css?v=@OSMOSIS_VERSION@">
@@ -38,6 +38,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .sub { margin: 8px 0 0; font-size: var(--f-side); font-weight: 400; color: var(--soft); }
   .code { margin: 18px 0 0; font-size: 32px; font-weight: 800; line-height: 40px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
   .actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  form + .actions { margin-top: 10px; }
+  form + .actions .btn { flex: 1; }
 </style>
 </head>
 <body>
@@ -68,7 +70,21 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     </div>
   </section>
 
-  <section class="panel" th:unless="${kind} == 'noaccess'">
+  <section class="panel" th:if="${kind} == 'signout'">
+    <p class="big">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4"></path><path d="M6 12h10"></path></svg>
+      <span>Sign out of every app?</span>
+    </p>
+    <form method="post" action="/logout">
+      <input type="hidden" name="next" th:value="${next}">
+      <button type="submit">Sign out</button>
+    </form>
+    <div class="actions">
+      <a class="btn" th:href="${appsUrl}" href="/"><span>Stay signed in</span></a>
+    </div>
+  </section>
+
+  <section class="panel" th:unless="${kind} == 'noaccess' or ${kind} == 'signout'">
     <p class="big wait">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
       <span th:text="${kind} == 'ended' ? 'Your access has ended' : 'Request sent'">Request sent</span>

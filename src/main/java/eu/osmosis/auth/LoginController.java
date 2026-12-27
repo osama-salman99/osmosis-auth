@@ -332,11 +332,48 @@ public class LoginController {
     /**
      * Signing out: the cookie stops working on the server too (every app asks here who a cookie is), then
      * the browser forgets it. A copy of the cookie kept anywhere else is worth nothing from now on.
+     *
+     * <p>A link signs out at once only when it was followed on one of our own sites. From anywhere else (another
+     * site, a message, a typed address) it asks first, with a button only this page can press: a link someone
+     * else made must not be able to end a sign-in.
      */
     @GetMapping("/logout")
+    public String logoutLink(@RequestParam(required = false) String next,
+                             @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                             HttpServletRequest request, HttpServletResponse response, Model model) {
+        if (access.identity(cookie) == null || followedOnOurSites(request)) {
+            return signOut(next, cookie, request, response);
+        }
+        return askToSignOut(next, model);
+    }
+
+    @PostMapping("/logout")
     public String logout(@RequestParam(required = false) String next,
                          @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
-                         HttpServletRequest request, HttpServletResponse response) {
+                         HttpServletRequest request, HttpServletResponse response, Model model) {
+        if (fromAnotherSite(request)) {
+            response.setStatus(403);
+            return askToSignOut(next, model);
+        }
+        return signOut(next, cookie, request, response);
+    }
+
+    private String askToSignOut(String next, Model model) {
+        model.addAttribute("kind", "signout");
+        model.addAttribute("next", site.checkedNext(next));
+        model.addAttribute("appsUrl", site.checkedNext(null));
+        return "notice";
+    }
+
+    // A page opened from a page of ours: the browser says so itself, and no page can change what it says. A
+    // picture or a script on a page of ours that points here (in a mail that is being read, say) opens no page.
+    private static boolean followedOnOurSites(HttpServletRequest request) {
+        String from = request.getHeader("Sec-Fetch-Site");
+        return ("same-origin".equals(from) || "same-site".equals(from))
+                && "navigate".equals(request.getHeader("Sec-Fetch-Mode"));
+    }
+
+    private String signOut(String next, String cookie, HttpServletRequest request, HttpServletResponse response) {
         access.signOut(cookie);
         response.addHeader("Set-Cookie", setCookieHeader("", 0, request));
         return "redirect:/?next=" + urlEncode(site.checkedNext(next));

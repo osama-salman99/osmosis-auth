@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +51,7 @@ class SignOutTest {
     @BeforeEach
     void accounts() {
         Accounts.removeAll(store);
-        Accounts.addBcrypt(store, "guestie", "unused here", "guest");
+        for (String n : new String[] {"guestie", "linkie", "buttonie"}) Accounts.addBcrypt(store, n, "unused here", "guest");
     }
 
     int me(Cookie c) throws Exception {
@@ -65,7 +67,36 @@ class SignOutTest {
     }
 
     void signOut(Cookie c) throws Exception {
-        mvc.perform(get("/logout").cookie(c)).andExpect(cookie().maxAge(SsoCookie.NAME, 0));
+        mvc.perform(get("/logout").cookie(c)
+                .header("Sec-Fetch-Site", "same-site").header("Sec-Fetch-Mode", "navigate"))
+                .andExpect(cookie().maxAge(SsoCookie.NAME, 0));
+    }
+
+    @Test
+    void aLinkFromAnywhereElseAsksFirstAndSignsNobodyOut() throws Exception {
+        String[][] places = {{"cross-site", "navigate"}, {"none", "navigate"}, {"same-site", "no-cors"}, {null, null}};
+        for (String[] p : places) {
+            Cookie c = Accounts.user("linkie");
+            var link = get("/logout").param("next", "https://notes.example.test/").cookie(c);
+            if (p[0] != null) link.header("Sec-Fetch-Site", p[0]).header("Sec-Fetch-Mode", p[1]);
+            mvc.perform(link).andExpect(status().isOk())
+                    .andExpect(cookie().doesNotExist(SsoCookie.NAME))
+                    .andExpect(content().string(Matchers.containsString("method=\"post\" action=\"/logout\"")))
+                    .andExpect(content().string(Matchers.containsString("value=\"https://notes.example.test/\"")));
+            assertTrue(me(c) == 200, "a link from " + p[0] + " signed someone out");
+        }
+    }
+
+    @Test
+    void theButtonSignsOutAndOnlyFromThisPage() throws Exception {
+        Cookie c = Accounts.user("buttonie");
+        mvc.perform(post("/logout").cookie(c).header("Sec-Fetch-Site", "cross-site").header("Origin", "https://evil.example"))
+                .andExpect(status().isForbidden()).andExpect(cookie().doesNotExist(SsoCookie.NAME));
+        assertTrue(me(c) == 200, "another site's form signed someone out");
+        mvc.perform(post("/logout").cookie(c).header("Sec-Fetch-Site", "same-origin")
+                .header("Origin", "https://auth.example.test").param("next", "https://notes.example.test/"))
+                .andExpect(status().is3xxRedirection()).andExpect(cookie().maxAge(SsoCookie.NAME, 0));
+        assertTrue(me(c) == 401, "the button did not sign out");
     }
 
     @Test
