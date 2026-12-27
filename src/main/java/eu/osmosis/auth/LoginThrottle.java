@@ -8,7 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * In-memory per-IP sliding-window throttle for POST /login.
+ * In-memory per-IP sliding-window throttle for POST /login. An "IP" here is what {@link ClientIp#counted}
+ * says: one IPv4 address, or a visitor's whole IPv6 network.
  *
  * <p>This is the fleet's single public login, so cap brute-force per source IP. Deliberately:
  * <ul>
@@ -19,8 +20,9 @@ import org.springframework.stereotype.Component;
  *   <li>reset the moment a valid login succeeds from that IP.</li>
  * </ul>
  *
- * <p>Reversal: delete this class and its two call sites in {@link LoginController}
- * (the {@code isBlocked} guard and the {@code recordFailure}/{@code reset} calls).
+ * <p>A try is counted before the password is checked ({@link #tryTake}) and forgiven after a correct one, so
+ * a burst of tries sent at the same moment cannot all slip in under the cap while the first are still
+ * being checked.
  */
 @Component
 public class LoginThrottle {
@@ -38,6 +40,22 @@ public class LoginThrottle {
     /** Number of IPs currently tracked — for the bound test only. */
     int trackedIps() {
         return failuresByIp.size();
+    }
+
+    /** Counts one try from this IP; false (and not counted) once it has used up the cap. */
+    public synchronized boolean tryTake(String ip) {
+        if (isBlocked(ip)) return false;
+        recordFailure(ip);
+        return true;
+    }
+
+    /** Takes one counted try back: the password was never checked (too busy, the database down). */
+    public synchronized void giveBack(String ip) {
+        Deque<Long> hits = failuresByIp.get(ip);
+        if (hits == null) return;
+        synchronized (hits) {
+            hits.pollLast();
+        }
     }
 
     /** True if this IP has hit the failure cap inside the current (decaying) window. */

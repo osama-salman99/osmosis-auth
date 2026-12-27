@@ -32,4 +32,25 @@ public class ClientIp {
         }
         return req.getRemoteAddr();
     }
+
+    /**
+     * Whom the limits count {@link #of} as. An IPv4 address is one visitor. An IPv6 visitor is handed a whole
+     * network (a /64, 2^64 addresses) and may use a new address for every try, so the network is what counts:
+     * counted by address, the limits never held anyone with IPv6. Anything that is no address stays as it is.
+     */
+    public String counted(HttpServletRequest req) {
+        return network(of(req));
+    }
+
+    static String network(String ip) {
+        if (ip == null || ip.indexOf(':') < 0 || ip.length() > 64) return ip;
+        try {
+            byte[] b = java.net.InetAddress.ofLiteral(ip).getAddress();
+            // An IPv4 address written the IPv6 way (::ffff:192.0.2.1) comes back as the IPv4 one.
+            if (b.length == 4) return java.net.InetAddress.getByAddress(b).getHostAddress();
+            return java.util.HexFormat.of().formatHex(b, 0, 8) + "/64";
+        } catch (IllegalArgumentException | java.net.UnknownHostException e) {
+            return ip;
+        }
+    }
 }

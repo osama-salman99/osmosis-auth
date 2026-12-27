@@ -73,7 +73,7 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
   whoever can tell them theirs: someone who took another person's name first has a different code. The same
   name and password always give the same code, so a lost one comes back by asking again.
 - Passwords: 8 to 128 characters.
-- Limits: 5 sign-ups an hour from one address, 30 a day from everywhere together, and at most 50
+- Limits: 5 sign-ups an hour from one address (or one IPv6 network, a /64), 30 a day from everywhere together, and at most 50
   accounts waiting for a role at once. The form only counts when the browser says it came from
   this page (`Origin` / `Sec-Fetch-Site`).
 - A sign-up sets no cookie and shows that code. The owner gets a notification from Admin

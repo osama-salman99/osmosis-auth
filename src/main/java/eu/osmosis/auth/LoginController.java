@@ -201,8 +201,10 @@ public class LoginController {
         // that rotates per request, so keying on it would never accumulate, and could throttle
         // unrelated users sharing an edge node.
         String ip = clientIp.of(request);
+        String visitor = clientIp.counted(request);
 
-        if (throttle.isBlocked(ip)) {
+        // Counted before the password is checked, and taken back below when it was right or never checked.
+        if (!throttle.tryTake(visitor)) {
             log.warn("Throttled login attempt: clientIp={} remoteAddr={}", logSafe(ip), request.getRemoteAddr());
             response.setStatus(429);
             model.addAttribute("throttled", true);
@@ -220,7 +222,8 @@ public class LoginController {
         boolean knownDevice = ownerAttempt
                 ? KnownDevice.valid(ssoKey, device, now)
                 : KnownDevice.validFor(ssoKey, userDevice, name, now);
-        if (!knownDevice && accountThrottle.isBlocked(accountKey)) {
+        if (!knownDevice && !accountThrottle.tryTake(accountKey)) {
+            throttle.giveBack(visitor);
             log.warn("Account cap: login from a new device held: clientIp={} remoteAddr={}",
                     logSafe(ip), request.getRemoteAddr());
             response.setStatus(429);
@@ -249,11 +252,15 @@ public class LoginController {
                 }
             }
         } catch (Passwords.Busy e) {
+            throttle.giveBack(visitor);
+            if (!knownDevice) accountThrottle.giveBack(accountKey);
             log.warn("Login turned away: password checks busy: clientIp={}", logSafe(ip));
             response.setStatus(503);
             model.addAttribute("busy", true);
             return "login";
         } catch (UserStore.Unavailable e) {
+            throttle.giveBack(visitor);
+            if (!knownDevice) accountThrottle.giveBack(accountKey);
             response.setStatus(503);
             model.addAttribute("unavailable", true);
             return "login";
@@ -265,8 +272,6 @@ public class LoginController {
         // would keep their address from ever being paused.
         boolean notLetIn = ok && row != null && Access.effectiveRole(row.role()) == null;
         if (!ok || notLetIn) {
-            throttle.recordFailure(ip);
-            if (!knownDevice) accountThrottle.recordFailure(accountKey);
             // The endpoint is public: log failed attempts so a brute-force can be noticed, but never
             // what was typed -- a password typed into the name field would land in the journal. Only
             // which account it was for: the owner, a real account (by its stored name), or none.
@@ -278,7 +283,7 @@ public class LoginController {
             sleepQuietly(failedLoginDelayMs);
             return "redirect:/?error=1&next=" + urlEncode(dest);
         }
-        throttle.reset(ip);
+        throttle.reset(visitor);
         accountThrottle.reset(accountKey);
 
         if (ownerAttempt) {

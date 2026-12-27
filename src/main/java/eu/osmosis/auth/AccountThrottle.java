@@ -40,6 +40,19 @@ public class AccountThrottle {
         return "u:" + (n.length() > 64 ? n.substring(0, 64) : n);
     }
 
+    /** Counts one try at this account, before its password is checked; false (and not counted) past the cap. */
+    public synchronized boolean tryTake(String account) {
+        if (isBlocked(account)) return false;
+        recordFailure(account);
+        return true;
+    }
+
+    /** Takes one counted try back: the password was never checked. */
+    public synchronized void giveBack(String account) {
+        Deque<Long> d = failures.get(account);
+        if (d != null) d.pollLast();
+    }
+
     /** True while new devices have used up this account's wrong-password budget for this window. */
     public synchronized boolean isBlocked(String account) {
         Deque<Long> d = failures.get(account);

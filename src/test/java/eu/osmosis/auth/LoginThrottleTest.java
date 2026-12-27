@@ -1,11 +1,33 @@
 package eu.osmosis.auth;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 class LoginThrottleTest {
+
+    @Test
+    void aWholeIpv6NetworkIsOneVisitor() {
+        assertEquals(ClientIp.network("2001:db8:1:2::1"), ClientIp.network("2001:db8:1:2:aaaa:bbbb:cccc:dddd"));
+        assertNotEquals(ClientIp.network("2001:db8:1:2::1"), ClientIp.network("2001:db8:1:3::1"));
+        assertEquals("192.0.2.1", ClientIp.network("192.0.2.1"));
+        assertNotEquals(ClientIp.network("192.0.2.1"), ClientIp.network("192.0.2.2"));
+        assertEquals("192.0.2.1", ClientIp.network("::ffff:192.0.2.1"));
+        assertEquals("not:an:address", ClientIp.network("not:an:address"));
+    }
+
+    @Test
+    void aTryIsCountedAtOnceAndCanBeTakenBack() {
+        LoginThrottle t = new LoginThrottle();
+        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) assertTrue(t.tryTake("1.2.3.4"));
+        assertFalse(t.tryTake("1.2.3.4"));
+        t.giveBack("1.2.3.4");
+        assertTrue(t.tryTake("1.2.3.4"));
+        assertFalse(t.tryTake("1.2.3.4"));
+    }
 
     @Test
     void notBlockedBelowLimit() {

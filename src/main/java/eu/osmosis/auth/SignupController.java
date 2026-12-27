@@ -79,7 +79,7 @@ public class SignupController {
         if (!password.equals(confirm)) return refuse(response, model, 400, "confirm");
 
         String ip = clientIp.of(request);
-        if (!throttle.tryAttempt(ip)) {
+        if (!throttle.tryAttempt(clientIp.counted(request))) {
             log.warn("Sign-up throttled: clientIp={}", LoginController.logSafe(ip));
             return refuse(response, model, 429, "throttled");
         }

@@ -1,6 +1,8 @@
 package eu.osmosis.auth;
 
 import org.springframework.test.context.bean.override.convention.TestBean;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static eu.osmosis.auth.ClientIpThrottleTest.failLogin;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -41,5 +43,35 @@ class CloudflareClientIpThrottleTest {
             failLogin(mvc, "198.51.100.1", "203.0.113." + i).andExpect(status().is3xxRedirection());
         }
         failLogin(mvc, "198.51.100.1", "203.0.113.99").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void anotherAddressOfTheSameIpv6NetworkIsNoNewVisitor() throws Exception {
+        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) {
+            failLogin(mvc, "2001:db8:1:2::" + (i + 1), "203.0.113.7").andExpect(status().is3xxRedirection());
+        }
+        failLogin(mvc, "2001:db8:1:2:9:9:9:9", "203.0.113.7").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void aBurstSentAtOnceStopsAtTheCapToo() throws Exception {
+        int tries = LoginThrottle.MAX_FAILURES * 3;
+        java.util.concurrent.atomic.AtomicInteger checked = new java.util.concurrent.atomic.AtomicInteger();
+        // Both slots held: every try is in before the first password is checked.
+        passwords.holdAllSlots();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(tries)) {
+            for (int i = 0; i < tries; i++) {
+                pool.submit(() -> {
+                    int s = mvc.perform(post("/login").header("CF-Connecting-IP", "198.51.100.77")
+                            .param("username", "nobody-here").param("password", "wrong"))
+                            .andReturn().getResponse().getStatus();
+                    if (s != 429) checked.incrementAndGet();
+                    return s;
+                });
+            }
+            Thread.sleep(1500);
+            passwords.releaseAllSlots();
+        }
+        assertEquals(LoginThrottle.MAX_FAILURES, checked.get(), "guesses that got their password checked");
     }
 }
