@@ -288,7 +288,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .waiting .cells .for, .waiting .cells .acts { grid-column: 1 / -1; }
   .waiting .cells { padding-top: 14px; padding-bottom: 16px; }
   .waiting .cells .for { margin-top: 10px; }
-  .waiting .cells .acts { margin-top: 8px; }
+  /* One "Approve" per role, then Decline: they take a second line rather than run past the card's edge, where they
+     were cut off with no way to reach them (a third role put Decline there). */
+  .waiting .cells .acts { margin-top: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .thead {
     position: relative; height: 40px;
     font-size: var(--f-cap); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
@@ -445,7 +447,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     .cells .end, .cells .acts { grid-column: 2; grid-row: 1 / span 2; }
     .waiting .cells .for { grid-column: 1 / -1; grid-row: 3; margin-top: 6px; }
     .waiting .cells .acts { grid-column: 1 / -1; grid-row: 4; justify-self: stretch; margin-top: 4px; }
-    .waiting .acts .btn.primary { flex: 1; }
+    .waiting .acts .btn { flex: 1 1 auto; }
     .opt { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; padding: 10px 14px; }
     .opt .tag { justify-self: start; }
     .opt .what { grid-column: 2; }
