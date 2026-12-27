@@ -40,12 +40,15 @@ public class UserStore {
      */
     static final String ROLE_UNTIL = "ALTER TABLE users ADD COLUMN IF NOT EXISTS role_until bigint NULL";
 
+    /** Added later too: the code shown at sign-up ({@link Passwords#signupCode}); null for older accounts. */
+    static final String SIGNUP_CODE = "ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_code text NULL";
+
     private static final String COLUMNS =
-            "username, password_hash, role, created_at, last_sign_in, sessions_valid_after, role_until";
+            "username, password_hash, role, created_at, last_sign_in, sessions_valid_after, role_until, signup_code";
 
     /** One account. Times are epoch seconds; {@code roleUntil} is when the role stops counting (null: never). */
     public record User(String username, String passwordHash, String role, long createdAt,
-                       Long lastSignIn, long sessionsValidAfter, Long roleUntil) {
+                       Long lastSignIn, long sessionsValidAfter, Long roleUntil, String signupCode) {
 
         /** True when a role was given for a while and that while is over. */
         public boolean roleEnded(long now) {
@@ -91,6 +94,7 @@ public class UserStore {
         try {
             jdbc.sql(SCHEMA).update();
             jdbc.sql(ROLE_UNTIL).update();
+            jdbc.sql(SIGNUP_CODE).update();
             if (!ready) log.info("User table ready");
             ready = true;
             return true;
@@ -132,10 +136,15 @@ public class UserStore {
 
     /** A new account with no role. False when the name is already taken. */
     public boolean create(String username, String passwordHash, long now) {
+        return create(username, passwordHash, now, null);
+    }
+
+    /** As above, with the code its owner was shown at sign-up. */
+    public boolean create(String username, String passwordHash, long now, String signupCode) {
         try {
             return run("create", () -> jdbc.sql("INSERT INTO users (username, password_hash, role, created_at, "
-                            + "last_sign_in, sessions_valid_after) VALUES (?, ?, NULL, ?, NULL, ?)")
-                    .params(username, passwordHash, now, now)
+                            + "last_sign_in, sessions_valid_after, signup_code) VALUES (?, ?, NULL, ?, NULL, ?, ?)")
+                    .params(username, passwordHash, now, now, signupCode)
                     .update()) == 1;
         } catch (DuplicateKeyException e) {
             return false;
@@ -195,6 +204,6 @@ public class UserStore {
         long roleUntil = rs.getLong("role_until");
         Long until = rs.wasNull() ? null : roleUntil;
         return new User(rs.getString("username"), rs.getString("password_hash"), rs.getString("role"),
-                rs.getLong("created_at"), last, rs.getLong("sessions_valid_after"), until);
+                rs.getLong("created_at"), last, rs.getLong("sessions_valid_after"), until, rs.getString("signup_code"));
     }
 }

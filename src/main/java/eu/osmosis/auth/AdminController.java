@@ -210,6 +210,8 @@ public class AdminController {
                 m.put("roleUntil", Access.effectiveRole(u.role()) == null ? null : u.roleUntil());
                 m.put("createdAt", u.createdAt());
                 m.put("lastSignIn", u.lastSignIn());
+                // What the person was shown when they asked: the owner lets in whoever can tell them this code.
+                if (Access.effectiveRole(u.role()) == null) m.put("code", u.signupCode());
                 putTries(m, AccountThrottle.key(false, u.username()));
                 users.add(m);
             }

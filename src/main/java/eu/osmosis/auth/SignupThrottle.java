@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Keeps sign-ups to what one person could plausibly need: a few tries an hour from one address,
- * and a cap on new accounts a day for everyone together. In memory, like the login throttles.
+ * and a cap on sign-ups a day for everyone together. In memory, like the login throttles.
  */
 @Component
 public class SignupThrottle {
@@ -23,7 +23,7 @@ public class SignupThrottle {
     private final int perIp;
     private final int perDay;
     private final Map<String, Deque<Long>> byIp = new LinkedHashMap<>();
-    private final Deque<Long> created = new ArrayDeque<>();
+    private final Deque<Long> answered = new ArrayDeque<>();
 
     public SignupThrottle(@Value("${osmosis.auth.signup.per-ip-per-hour:5}") int perIp,
                           @Value("${osmosis.auth.signup.per-day:30}") int perDay) {
@@ -48,14 +48,14 @@ public class SignupThrottle {
         return ok;
     }
 
-    /** True while fewer than the day's cap of accounts have been made. */
+    /** True while fewer than the day's cap of sign-ups have been taken. */
     public synchronized boolean dayAllows() {
-        prune(created, System.currentTimeMillis(), DAY);
-        return created.size() < perDay;
+        prune(answered, System.currentTimeMillis(), DAY);
+        return answered.size() < perDay;
     }
 
-    public synchronized void recordCreated() {
-        created.addLast(System.currentTimeMillis());
+    public synchronized void recordAnswered() {
+        answered.addLast(System.currentTimeMillis());
     }
 
     private static void prune(Deque<Long> d, long now, Duration window) {

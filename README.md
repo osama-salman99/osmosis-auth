@@ -58,20 +58,25 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
 - **Which privilege a sign-in needs** comes from where it goes back to: `cart.<domain>/...` needs
   `cart:*`, `coder.<domain>` needs `coder:*`, and so on (the first part of the host name). The bare
   domain and the login page need only some role; the admin host needs `admin:*`, which only the
-  owner has. An account with no role yet sees "Waiting for the owner's approval"; one whose role
-  doesn't reach the place it asked for sees "No access to <app>" (403). Neither gets a cookie.
+  owner has. An account with no role yet is answered exactly like a wrong password, so nobody can tell
+  which names exist; one whose role doesn't reach the place it asked for sees "No access to <app>" (403).
+  Neither gets a cookie.
 
 ## Signing up
 
 `/signup` (linked from the login page) asks for a name and a password twice.
 
-- Names: 3 to 32 of `a-z 0-9 . _ -`, starting with a letter or a digit, kept in lower case. Taken,
-  reserved (`admin`, `root`, `guest`, `osmosis`, ...) and the owner's own name are all refused alike.
+- Names: 3 to 32 of `a-z 0-9 . _ -`, starting with a letter or a digit, kept in lower case. A taken
+  name, a reserved one (`admin`, `root`, `guest`, `osmosis`, ...) and the owner's own get the same answer as
+  a free one, and nothing is made.
+- The answer shows a six-digit code. The owner sees the code of every account that waits, and lets in
+  whoever can tell them theirs: someone who took another person's name first has a different code. The same
+  name and password always give the same code, so a lost one comes back by asking again.
 - Passwords: 8 to 128 characters.
 - Limits: 5 sign-ups an hour from one address, 30 a day from everywhere together, and at most 50
   accounts waiting for a role at once. The form only counts when the browser says it came from
   this page (`Origin` / `Sec-Fetch-Site`).
-- A sign-up sets no cookie and shows the waiting page. The owner gets a notification from Admin
+- A sign-up sets no cookie and shows that code. The owner gets a notification from Admin
   itself saying that someone is waiting; a tap opens the dashboard. It never names anyone. Admin
   sends it with Web Push (plain JDK) to every phone that tapped
   "Turn on" in the Admin home-screen app (`/sw.js`, `/api/push/key`, `PUT /api/push/subscription`,

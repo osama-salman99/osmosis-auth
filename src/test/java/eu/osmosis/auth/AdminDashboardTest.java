@@ -150,6 +150,18 @@ class AdminDashboardTest {
         assertEquals(64, tokenFor(owner).length());
     }
 
+    @Test
+    void theOwnerSeesTheCodeOfWhoIsWaitingAndOfNobodyElse() throws Exception {
+        store.create("asker", "$2a$04$unused", Accounts.now(), "048213");
+        mvc.perform(onAdmin(get("/api/users")).cookie(owner))
+                .andExpect(jsonPath("$.users[?(@.username=='asker')].code").value("048213"))
+                .andExpect(jsonPath("$.users[?(@.username=='guestie')].code").isEmpty());
+        store.setRole("asker", "guest");
+        mvc.perform(onAdmin(get("/api/users")).cookie(owner))
+                .andExpect(jsonPath("$.users[?(@.username=='asker')].code").isEmpty());
+        store.delete("asker");
+    }
+
     @Autowired
     AccountThrottle throttle;
 

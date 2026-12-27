@@ -259,14 +259,20 @@ public class LoginController {
             return "login";
         }
 
-        if (!ok) {
+        // The right password for an account the owner has not let in (yet, or any more) gets the very answer a
+        // wrong one gets, count and pause included: otherwise signing up and then signing in would tell anyone
+        // whether a name was free. It also never clears a count, or an account anyone can make for themselves
+        // would keep their address from ever being paused.
+        boolean notLetIn = ok && row != null && Access.effectiveRole(row.role()) == null;
+        if (!ok || notLetIn) {
             throttle.recordFailure(ip);
             if (!knownDevice) accountThrottle.recordFailure(accountKey);
             // The endpoint is public: log failed attempts so a brute-force can be noticed, but never
             // what was typed -- a password typed into the name field would land in the journal. Only
             // which account it was for: the owner, a real account (by its stored name), or none.
             // clientIp is the real visitor; remoteAddr only the proxy hop.
-            log.warn("Failed login attempt: account={} clientIp={} remoteAddr={} knownDevice={}",
+            log.warn("Failed login attempt{}: account={} clientIp={} remoteAddr={} knownDevice={}",
+                    notLetIn ? " (right password, not let in)" : "",
                     ownerAttempt ? "owner" : row != null ? logSafe(row.username()) : "unknown",
                     logSafe(ip), request.getRemoteAddr(), knownDevice);
             sleepQuietly(failedLoginDelayMs);
@@ -291,9 +297,8 @@ public class LoginController {
         upgradeUserHash(row, password);
         String role = Access.activeRole(row, now);
         if (role == null) {
-            // Right password, but the owner has not let them in yet, or let them in for a while that is
-            // over: no cookie.
-            model.addAttribute("kind", Access.effectiveRole(row.role()) != null ? "ended" : "waiting");
+            // Right password, but they were let in for a while that is over: no cookie.
+            model.addAttribute("kind", "ended");
             return "notice";
         }
         String required = site.requiredFor(dest);

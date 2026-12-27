@@ -63,13 +63,26 @@ class UserSignInTest {
     }
 
     @Test
-    void noRoleYetMeansWaitingAndNoCookie() throws Exception {
+    void theRightPasswordOfAnAccountNotLetInReadsLikeAWrongOne() throws Exception {
+        MvcResult wrong = signIn("192.0.2.1", "waiter", "not " + PW, "https://notes.example.test/").andReturn();
         MvcResult r = signIn("192.0.2.1", "waiter", PW, "https://notes.example.test/")
-                .andExpect(status().isOk())
-                .andExpect(content().string(Matchers.containsString("Waiting for the owner")))
+                .andExpect(redirectedUrl("/?error=1&next=https%3A%2F%2Fnotes.example.test%2F"))
                 .andReturn();
+        assertEquals(wrong.getResponse().getStatus(), r.getResponse().getStatus());
+        assertEquals(wrong.getResponse().getRedirectedUrl(), r.getResponse().getRedirectedUrl());
+        assertEquals(wrong.getResponse().getHeaderNames(), r.getResponse().getHeaderNames());
         assertNull(Accounts.ssoSet(r));
         assertNull(store.find("waiter").orElseThrow().lastSignIn());
+    }
+
+    @Test
+    void anAccountNotLetInNeverClearsTheCountOfWrongPasswords() throws Exception {
+        // Anyone can make such an account: signing in to it between guesses kept an address from being paused.
+        for (int i = 0; i < LoginThrottle.MAX_FAILURES - 1; i++) {
+            signIn("192.0.2.77", "nobody" + i, "a guess", null).andExpect(status().is3xxRedirection());
+        }
+        signIn("192.0.2.77", "waiter", PW, null);
+        signIn("192.0.2.77", "guestie", "a guess", null).andExpect(status().isTooManyRequests());
     }
 
     @Test
@@ -127,8 +140,7 @@ class UserSignInTest {
     void theOwnersRoleStoredOnARowCountsForNothing() throws Exception {
         store.setRole("waiter", Roles.OWNER);
         MvcResult r = signIn("192.0.2.6", "waiter", PW, "https://coder.example.test/")
-                .andExpect(status().isOk())
-                .andExpect(content().string(Matchers.containsString("Waiting for the owner")))
+                .andExpect(redirectedUrl("/?error=1&next=https%3A%2F%2Fcoder.example.test%2F"))
                 .andReturn();
         assertNull(Accounts.ssoSet(r));
     }
@@ -185,7 +197,8 @@ class UserSignInTest {
                 .andExpect(status().isTooManyRequests());
         // The owner and everyone else still get in from a new device...
         signIn("203.0.113.3", TestLogin.USERNAME, TestLogin.PASSWORD, null).andExpect(status().is3xxRedirection());
-        signIn("203.0.113.4", "waiter", PW, null).andExpect(status().isOk());
+        Accounts.addBcrypt(store, "neighbour", PW, "guest");
+        signIn("203.0.113.4", "neighbour", PW, null).andExpect(redirectedUrl("https://example.test/"));
         // ...and so does guestie's own device.
         signIn("203.0.113.2", "guestie", PW, "https://example.test/", device)
                 .andExpect(redirectedUrl("https://example.test/"));

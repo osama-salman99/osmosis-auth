@@ -126,6 +126,26 @@ public class Passwords {
         }
     }
 
+    /**
+     * The six digits a sign-up shows, which the person gives the owner so the owner knows whose request
+     * it is. Made from the name and the password typed, so asking again shows the same code, and someone
+     * who took another person's name first has a different one. Keyed by the pepper: a copy of the
+     * database says nothing about the password behind a code.
+     */
+    public String signupCode(String name, String password) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(pepper, "HmacSHA256"));
+            byte[] key = mac.doFinal("osmosis-signup-code".getBytes(StandardCharsets.UTF_8));
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            byte[] h = mac.doFinal((name + "\n" + password).getBytes(StandardCharsets.UTF_8));
+            long n = java.nio.ByteBuffer.wrap(h).getLong() >>> 1;
+            return String.format("%06d", n % 1_000_000);
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException("HMAC-SHA256 unavailable", e);
+        }
+    }
+
     // base64(HMAC-SHA256(pepper, password)): the input Argon2id actually sees.
     String peppered(String raw) {
         try {

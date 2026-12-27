@@ -87,20 +87,26 @@ public class SignupController {
         try {
             if (store.countWaiting() >= maxWaiting) return refuse(response, model, 429, "full");
             String hash = passwords.encode(password);
-            // A reserved name (the owner's among them) reads exactly like a taken one: it is only
-            // refused here, after the hourly limit and a full hash, so its answer comes as slowly
-            // and as rarely as any other name's and cannot be used to find the owner's login name.
-            if (UserNames.reserved(name, owner) || !store.create(name, hash, Instant.now().getEpochSecond())) {
-                return refuse(response, model, 409, "taken");
+            String code = passwords.signupCode(name, password);
+            // A free name, a taken one and a reserved one (the owner's among them) all get the very same
+            // answer, as slowly and as rarely: sign-up cannot be used to find out which names exist. The
+            // person finds out from the owner, who sees their code only when the account was really made.
+            boolean made = !UserNames.reserved(name, owner)
+                    && store.create(name, hash, Instant.now().getEpochSecond(), code);
+            if (made) {
+                log.info("New account made, waiting for the owner's approval");
+                notifier.newSignup();
+            } else {
+                log.info("Sign-up for a name that is taken or reserved: nothing made");
             }
+            model.addAttribute("code", code.substring(0, 3) + " " + code.substring(3));
         } catch (Passwords.Busy e) {
             return refuse(response, model, 503, "busy");
         } catch (UserStore.Unavailable e) {
             return refuse(response, model, 503, "unavailable");
         }
-        throttle.recordCreated();
-        log.info("New account made, waiting for the owner's approval");
-        notifier.newSignup();
+        // Counted whether or not the name was free, or the day's cap would tell the two apart.
+        throttle.recordAnswered();
         model.addAttribute("kind", "waiting");
         return "notice";
     }

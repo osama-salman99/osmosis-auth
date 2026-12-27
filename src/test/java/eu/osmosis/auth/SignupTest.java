@@ -122,7 +122,7 @@ class SignupTest {
     void aSignUpWaitsForTheOwnerWithNoCookie() throws Exception {
         MvcResult r = mvc.perform(signup("192.0.2.1", "Alice.B", "s3cret-enough", "s3cret-enough"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(Matchers.containsString("Waiting for the owner")))
+                .andExpect(content().string(Matchers.containsString("Request sent")))
                 // A reload asks for the sign-in page instead of sending the form (and password) again.
                 .andExpect(content().string(Matchers.containsString("history.replaceState(history.state, '', ")))
                 .andReturn();
@@ -174,25 +174,24 @@ class SignupTest {
         mvc.perform(signup(ip, "bob", "x".repeat(129), "x".repeat(129))).andExpect(status().isBadRequest());
         mvc.perform(signup(ip, "bob", "a long enough password", "a different one"))
                 .andExpect(status().isBadRequest());
-        // Reserved names and the owner's own read as taken (each from its own address: they count
-        // against the hourly limit like any other name).
+        // Reserved names and the owner's own are answered like any other, and nothing is made (each from
+        // its own address: they count against the hourly limit like any other name).
         int n = 10;
         for (String reserved : new String[] {"admin", "osmosis", "root", "guest", TestLogin.USERNAME, "TESTER"}) {
-            mvc.perform(signup("192.0.2." + n++, reserved)).andExpect(status().isConflict());
+            mvc.perform(signup("192.0.2." + n++, reserved)).andExpect(status().isOk());
         }
         assertTrue(store.all().isEmpty(), "nothing was stored");
 
         mvc.perform(signup(ip, "a.b_c-9")).andExpect(status().isOk());
-        mvc.perform(signup("192.0.2.3", "A.B_C-9")).andExpect(status().isConflict());
+        mvc.perform(signup("192.0.2.3", "A.B_C-9")).andExpect(status().isOk());
         assertEquals(1, store.all().size());
     }
 
     @Test
     void theOwnersNameCountsAgainstTheHourlyLimitLikeATakenName() throws Exception {
-        // Answered at once and without limit, a 409 on a name missing from the public reserved list
-        // would give the owner's login name away to anyone trying names.
+        // Answered without limit, or at once, it would give the owner's login name away to anyone trying names.
         for (int i = 0; i < 5; i++) {
-            mvc.perform(signup("192.0.2.40", TestLogin.USERNAME)).andExpect(status().isConflict());
+            mvc.perform(signup("192.0.2.40", TestLogin.USERNAME)).andExpect(status().isOk());
         }
         mvc.perform(signup("192.0.2.40", TestLogin.USERNAME)).andExpect(status().isTooManyRequests());
         mvc.perform(signup("192.0.2.40", "someone-new")).andExpect(status().isTooManyRequests());
@@ -209,6 +208,42 @@ class SignupTest {
         } finally {
             passwords.releaseAllSlots();
         }
+    }
+
+    /** The page a sign-up is answered with, with the one thing that may differ taken out: the person's code. */
+    private String answer(String ip, String name) throws Exception {
+        MvcResult r = mvc.perform(signup(ip, name)).andReturn();
+        String page = r.getResponse().getContentAsString();
+        assertTrue(page.matches("(?s).*<p class=\"code\">\\d{3} \\d{3}</p>.*"), "no code on the page");
+        return r.getResponse().getStatus() + " " + r.getResponse().getHeaderNames() + " "
+                + page.replaceAll("<p class=\"code\">[^<]*</p>", "").replaceAll("nonce=\"[^\"]*\"", "");
+    }
+
+    @Test
+    void aTakenOrReservedNameGetsTheVeryAnswerAFreeOneGets() throws Exception {
+        String free = answer("192.0.2.50", "someone");
+        assertEquals(free, answer("192.0.2.51", "someone"), "a taken name reads differently");
+        assertEquals(free, answer("192.0.2.52", "admin"), "a reserved name reads differently");
+        assertEquals(free, answer("192.0.2.53", TestLogin.USERNAME), "the owner's name reads differently");
+        assertEquals(1, store.all().size());
+        // The owner hears of the one that was made and of nothing else.
+        assertNotNull(PUSHES.poll(5, TimeUnit.SECONDS));
+        assertNull(PUSHES.poll(300, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void theCodeShownIsTheOneTheOwnerSeesAndASquatterHasAnother() throws Exception {
+        MvcResult r = mvc.perform(signup("192.0.2.54", "sam", "the real sam's password", "the real sam's password"))
+                .andReturn();
+        String kept = store.find("sam").orElseThrow().signupCode();
+        String shown = kept.substring(0, 3) + " " + kept.substring(3);
+        assertTrue(r.getResponse().getContentAsString().contains("<p class=\"code\">" + shown + "</p>"));
+        // Asking again with the same password shows the same code; anyone else gets a different one.
+        mvc.perform(signup("192.0.2.54", "sam", "the real sam's password", "the real sam's password"))
+                .andExpect(content().string(Matchers.containsString(">" + shown + "<")));
+        mvc.perform(signup("192.0.2.55", "sam", "somebody else's one", "somebody else's one"))
+                .andExpect(content().string(Matchers.not(Matchers.containsString(">" + shown + "<"))));
+        assertEquals(kept, store.find("sam").orElseThrow().signupCode(), "asking again changed the kept code");
     }
 
     @Test

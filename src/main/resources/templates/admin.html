@@ -287,6 +287,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .waiting .cols { grid-template-columns: minmax(0, 1fr) 128px; }
   .waiting .cells .for, .waiting .cells .acts { grid-column: 1 / -1; }
   .waiting .cells { padding-top: 14px; padding-bottom: 16px; }
+  .ask-code { grid-column: 1 / -1; margin: 8px 0 0; color: var(--soft); font-size: var(--f-side); line-height: 20px; }
+  .ask-code b { margin-left: 6px; color: var(--text); font-size: var(--f-body); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .03em; }
   .waiting .cells .for { margin-top: 10px; }
   /* One "Approve" per role, then Decline: they take a second line rather than run past the card's edge, where they
      were cut off with no way to reach them (a third role put Decline there). */
@@ -445,8 +447,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     .cells .name { grid-column: 1; grid-row: 1; }
     .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; grid-column: 1; grid-row: 2; }
     .cells .end, .cells .acts { grid-column: 2; grid-row: 1 / span 2; }
-    .waiting .cells .for { grid-column: 1 / -1; grid-row: 3; margin-top: 6px; }
-    .waiting .cells .acts { grid-column: 1 / -1; grid-row: 4; justify-self: stretch; margin-top: 4px; }
+    .waiting .cells .ask-code { grid-row: 3; margin-top: 2px; }
+    .waiting .cells .for { grid-column: 1 / -1; grid-row: 4; margin-top: 6px; }
+    .waiting .cells .acts { grid-column: 1 / -1; grid-row: 5; justify-self: stretch; margin-top: 4px; }
     .waiting .acts .btn { flex: 1 1 auto; }
     .opt { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; padding: 10px 14px; }
     .opt .tag { justify-self: start; }
@@ -944,6 +947,13 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     var meta = el('span', 'meta');
     meta.appendChild(timeCell(u.createdAt, 'Signed up ' + when(u.createdAt)));
     c.appendChild(meta);
+    // Anyone can ask under any name: only the person who asked was shown this code.
+    if (u.code) {
+      var code = el('p', 'ask-code', 'Their code ');
+      code.appendChild(el('b', null, u.code.slice(0, 3) + ' ' + u.code.slice(3)));
+      code.title = 'Approve only if the person tells you this code';
+      c.appendChild(code);
+    }
     // The pick survives the list being redrawn (a refresh, a panel opening elsewhere).
     var days = waitDays[u.username] || 0;
     c.appendChild(spanPicker(days, null, function (d) { days = d; waitDays[u.username] = d; }));

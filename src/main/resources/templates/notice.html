@@ -17,7 +17,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <meta name="theme-color" content="#ECE4F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title th:text="${kind} == 'noaccess' ? 'No access' : (${kind} == 'ended' ? 'Access ended' : 'Waiting for approval')">Waiting for approval</title>
+<title th:text="${kind} == 'noaccess' ? 'No access' : (${kind} == 'ended' ? 'Access ended' : 'Request sent')">Request sent</title>
 <!-- Absolute: this page is also shown on other hosts (Coder, through /verify), where a relative
      address would ask that host, behind the same wall, for the files. -->
 <link rel="stylesheet" th:href="${assets} + 'brand.css?v=@OSMOSIS_VERSION@'" href="/brand.css?v=@OSMOSIS_VERSION@">
@@ -36,6 +36,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .big.wait svg { color: var(--wait-ink); }
   .big.stop svg { color: var(--err-ink); }
   .sub { margin: 8px 0 0; font-size: var(--f-side); font-weight: 400; color: var(--soft); }
+  .code { margin: 18px 0 0; font-size: 32px; font-weight: 800; line-height: 40px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
   .actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 </style>
 </head>
@@ -70,9 +71,14 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   <section class="panel" th:unless="${kind} == 'noaccess'">
     <p class="big wait">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
-      <span th:text="${kind} == 'ended' ? 'Your access has ended' : 'Waiting for the owner\'s approval'">Waiting for the owner's approval</span>
+      <span th:text="${kind} == 'ended' ? 'Your access has ended' : 'Request sent'">Request sent</span>
     </p>
-    <p class="sub" th:text="${kind} == 'ended' ? 'Ask the owner to let you in again.' : 'Sign in again once you\'re let in.'">Sign in again once you're let in.</p>
+    <p class="sub" th:if="${kind} == 'ended'">Ask the owner to let you in again.</p>
+    <!--/* The same words whether or not the name was free: which it was, only the owner can say. */-->
+    <th:block th:unless="${kind} == 'ended'">
+      <p class="code" th:text="${code}">000 000</p>
+      <p class="sub">Give the owner this code. If they can't find it, ask again with another name.</p>
+    </th:block>
     <div class="actions">
       <a class="btn" th:href="${assets} + '?next=' + ${#uris.escapeQueryParam(next ?: '')}" href="/">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
