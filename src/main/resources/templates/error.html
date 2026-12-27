@@ -8,11 +8,11 @@
 <style>html{background:#120E1A}@media (prefers-color-scheme: light){html{background:#ECE4F4}}</style>
 <!-- Nothing on this page waits for data: it is whole once it is read, so the opening starts then instead of
      after 120 ms of quiet. -->
-<script>window.osmosisStartHold = Promise.resolve();</script>
+<script th:attr="nonce=${nonce}">window.osmosisStartHold = Promise.resolve();</script>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <!-- The shared scripts come from the site's main domain: this page's address without its first part
      (app.example.org loads them from example.org). The page works without them. -->
-<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+<script th:attr="nonce=${nonce}">window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
 document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
 <meta name="theme-color" content="#ECE4F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
@@ -64,9 +64,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 </div>
 
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
-<script>document.write('<script src="' + osmosisRoot + '/osmosis-badge.js"><\/script>');</script>
-<script>(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-fit.js'; s.defer = true; document.head.appendChild(s); })();</script>
-<script>
+<script th:attr="nonce=${nonce}">document.write('<script src="' + osmosisRoot + '/osmosis-badge.js"><\/script>');</script>
+<script th:attr="nonce=${nonce}">(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-fit.js'; s.defer = true; document.head.appendChild(s); })();</script>
+<script th:attr="nonce=${nonce}">
   // iOS Safari only applies :active (the pressed look) once some touch listener exists.
   document.addEventListener('touchstart', function () {}, { passive: true });
 </script>

@@ -144,7 +144,8 @@ class AdminDashboardTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Waiting for approval")))
                 // Framed by the launcher only (it opens every app inside itself on the phone), by no other site.
-                .andExpect(header().string("Content-Security-Policy", "frame-ancestors 'self' https://example.test"))
+                .andExpect(header().string("Content-Security-Policy",
+                        Matchers.endsWith("; frame-ancestors 'self' https://example.test")))
                 // Kept by the phone only and checked with the server each time, so coming back restores it as left.
                 .andExpect(header().string("Cache-Control", "private, no-cache"));
         assertEquals(64, tokenFor(owner).length());

@@ -8,11 +8,11 @@
 <style>html{background:#120E1A}@media (prefers-color-scheme: light){html{background:#ECE4F4}}</style>
 <!-- Nothing on this page waits for data: it is whole once it is read, so the opening starts then instead of
      after 120 ms of quiet. -->
-<script>window.osmosisStartHold = Promise.resolve();</script>
+<script th:attr="nonce=${nonce}">window.osmosisStartHold = Promise.resolve();</script>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <!-- The shared scripts come from the site's main domain: this page's address without its first part
      (app.example.org loads them from example.org). The page works without them. -->
-<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+<script th:attr="nonce=${nonce}">window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
 document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
 <meta name="theme-color" content="#ECE4F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#120E1A" media="(prefers-color-scheme: dark)">
@@ -349,10 +349,18 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 <div class="wrap">
   <header>
     <!--/* No copy at Health after all: the app's own file; that missing too: no logo. */-->
+    <!--/* Listening before the logo is there, so a file missing at once is heard too. */-->
+    <script th:if="${goingToIcon}" th:attr="nonce=${nonce}">
+      document.addEventListener('error', function (e) {
+        var img = e.target;
+        if (!img.matches || !img.matches('img.app') || !img.parentNode) return;
+        var s = img.parentNode.querySelector('source');
+        if (s) { s.remove(); img.src = img.dataset.own; } else { img.remove(); }
+      }, true);
+    </script>
     <picture th:if="${goingToIcon}">
       <source th:if="${goingToCopy}" th:srcset="${goingToCopy} + '?look=dark'" media="(prefers-color-scheme: dark)">
-      <img class="app" th:src="${goingToCopy} != null ? ${goingToCopy} + '?look=light' : ${goingToIcon}" src="/favicon.svg" th:data-own="${goingToIcon}" alt="" width="48" height="48"
-        onerror="var s = this.parentNode.querySelector('source'); if (s) { s.remove(); this.src = this.dataset.own; } else { this.remove(); }">
+      <img class="app" th:src="${goingToCopy} != null ? ${goingToCopy} + '?look=light' : ${goingToIcon}" src="/favicon.svg" th:data-own="${goingToIcon}" alt="" width="48" height="48">
     </picture>
     <h1 class="mark" th:text="${goingTo} != null ? 'Sign in to ' + ${goingTo} : 'Sign in'">Sign in</h1>
   </header>
@@ -416,7 +424,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   </nav>
 </div>
 
-<script>
+<script th:attr="nonce=${nonce}">
 /* The launcher pauses its drift in a hidden tab; so does this. */
 (function () {
   var field = document.getElementById('field');
@@ -427,7 +435,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 </script>
 <!-- Shown in answer to a sent form: the address becomes the form's own, so a reload (or coming back to
      the app) asks for the page again instead of sending the password once more. -->
-<script th:fragment="no-resend" th:inline="javascript">
+<script th:attr="nonce=${nonce}" th:fragment="no-resend" th:inline="javascript">
   (function () {
     var p = location.pathname;
     if (p !== '/login' && p !== '/signup') return;
@@ -436,7 +444,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     history.replaceState(history.state, '', (p === '/signup' && !notice ? '/signup' : '/') + (next ? '?next=' + encodeURIComponent(next) : ''));
   })();
 </script>
-<script th:fragment="form-script">
+<script th:attr="nonce=${nonce}" th:fragment="form-script">
 /* Show or hide a password, and hold the form while it is on its way. */
 (function () {
   var form = document.getElementById('form');
@@ -507,9 +515,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
      latest build, red if a newer build is running (stale cache). Like the
      page, it is white or dark to match the phone. -->
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
-<script>document.write('<script src="' + osmosisRoot + '/osmosis-badge.js"><\/script>');</script>
-<script>(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-fit.js'; s.defer = true; document.head.appendChild(s); })();</script>
-<script>
+<script th:attr="nonce=${nonce}">document.write('<script src="' + osmosisRoot + '/osmosis-badge.js"><\/script>');</script>
+<script th:attr="nonce=${nonce}">(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-fit.js'; s.defer = true; document.head.appendChild(s); })();</script>
+<script th:attr="nonce=${nonce}">
   // iOS Safari only applies :active (the pressed look) once some touch listener exists.
   document.addEventListener('touchstart', function () {}, { passive: true });
 </script>

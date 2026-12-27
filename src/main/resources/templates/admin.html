@@ -9,13 +9,13 @@
 <!-- The accounts are asked for first, while the opening script and the stylesheet are still on their way; the page's
      script below takes this answer (same options as its own call). The opening waits for the list to be drawn
      (window.__drawn), so it springs in with every row in place instead of 120 ms after the page goes quiet. -->
-<script>try { window.__boot = fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }); window.__boot.catch(function () {}); window.osmosisStartHold = new Promise(function (r) { window.__drawn = r; }); } catch (e) {}</script>
+<script th:attr="nonce=${nonce}">try { window.__boot = fetch('/api/users', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }); window.__boot.catch(function () {}); window.osmosisStartHold = new Promise(function (r) { window.__drawn = r; }); } catch (e) {}</script>
 <!-- Opening from the home screen: the parts settle into place like iOS after unlocking; light mode fades up from dark. -->
 <!-- The shared scripts come from the site's main domain: this page's address without its first part
      (app.example.org loads them from example.org). The page works without them. -->
-<script>window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
+<script th:attr="nonce=${nonce}">window.osmosisRoot = 'https://' + location.hostname.replace(/^[^.]+\./, '');
 document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>');</script>
-<script>
+<script th:attr="nonce=${nonce}">
 /* In its first frame as a home-screen app, iOS reports no status bar (a top safe area of 0) and then
    moves the whole page down by it. The page keeps the height this phone reported last time and uses
    it from the first frame, so nothing jumps (the page's top padding takes the larger of the two). */
@@ -637,7 +637,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script>
+<script th:attr="nonce=${nonce}">
 (function () {
   'use strict';
   var csrf = document.querySelector('meta[name=csrf]').getAttribute('content');
@@ -1522,9 +1522,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 </script>
 
 <div id="osmosis-ver">@OSMOSIS_VERSION@</div>
-<script>document.write('<script src="' + osmosisRoot + '/osmosis-badge.js"><\/script>');</script>
-<script>(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-fit.js'; s.defer = true; document.head.appendChild(s); })();</script>
-<script>
+<script th:attr="nonce=${nonce}">document.write('<script src="' + osmosisRoot + '/osmosis-badge.js"><\/script>');</script>
+<script th:attr="nonce=${nonce}">(function () { var s = document.createElement('script'); s.src = osmosisRoot + '/osmosis-fit.js'; s.defer = true; document.head.appendChild(s); })();</script>
+<script th:attr="nonce=${nonce}">
   // iOS only applies :active (the pressed look) once some touch listener exists.
   document.addEventListener('touchstart', function () {}, { passive: true });
 </script>
