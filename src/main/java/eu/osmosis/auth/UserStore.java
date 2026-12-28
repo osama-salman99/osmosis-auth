@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.UnaryOperator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,8 +55,17 @@ public class UserStore {
     /** Added later: the code shown at sign-up ({@link Passwords#signupCode}); null for older accounts. */
     static final String SIGNUP_CODE = "ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_code text NULL";
 
+    /**
+     * Added later: the account's own id ({@link AccountIds}). The database makes it, so accounts from before got one
+     * each when the column came, and so does one made by a copy of this service that does not know of ids yet.
+     * Nothing here ever changes it.
+     */
+    static final String ID = "ALTER TABLE users ADD COLUMN IF NOT EXISTS id uuid NOT NULL DEFAULT gen_random_uuid()";
+
+    static final String ID_ONCE = "CREATE UNIQUE INDEX IF NOT EXISTS users_id ON users (id)";
+
     // One row per role held; an account with none is one row with no role.
-    private static final String SELECT = "SELECT u.username, u.password_hash, u.created_at, u.last_sign_in, "
+    private static final String SELECT = "SELECT u.id, u.username, u.password_hash, u.created_at, u.last_sign_in, "
             + "u.sessions_valid_after, u.signup_code, r.role AS held, r.until AS held_until "
             + "FROM users u LEFT JOIN user_roles r ON r.username = u.username ";
 
@@ -69,7 +79,7 @@ public class UserStore {
     }
 
     /** One account, with the roles as stored ({@link Access} says which count). Times are epoch seconds. */
-    public record User(String username, String passwordHash, List<Held> roles, long createdAt,
+    public record User(String id, String username, String passwordHash, List<Held> roles, long createdAt,
                        Long lastSignIn, long sessionsValidAfter, String signupCode) {
 
         @Override
@@ -127,6 +137,8 @@ public class UserStore {
         if (ready) return;
         jdbc.sql(SCHEMA).update();
         jdbc.sql(SIGNUP_CODE).update();
+        jdbc.sql(ID).update();
+        jdbc.sql(ID_ONCE).update();
         jdbc.sql(USER_ROLES).update();
         log.info("User tables ready");
         ready = true;
@@ -149,6 +161,15 @@ public class UserStore {
     public Optional<User> find(String username) {
         return run("find", () -> jdbc.sql(SELECT + "WHERE u.username = ?")
                 .param(username)
+                .query(UserStore::accounts)
+                .stream().findFirst());
+    }
+
+    /** The account with this id, whatever its name is now. */
+    public Optional<User> findById(String id) {
+        if (!AccountIds.wellFormed(id)) return Optional.empty();
+        return run("find", () -> jdbc.sql(SELECT + "WHERE u.id = ?")
+                .param(UUID.fromString(id))
                 .query(UserStore::accounts)
                 .stream().findFirst());
     }
@@ -244,7 +265,7 @@ public class UserStore {
             String name = rs.getString("username");
             User u = byName.get(name);
             if (u == null) {
-                u = new User(name, rs.getString("password_hash"), new ArrayList<>(), rs.getLong("created_at"),
+                u = new User(rs.getObject("id", UUID.class).toString(), name, rs.getString("password_hash"), new ArrayList<>(), rs.getLong("created_at"),
                         number(rs, "last_sign_in"), rs.getLong("sessions_valid_after"), rs.getString("signup_code"));
                 byName.put(name, u);
             }

@@ -403,6 +403,7 @@ public class LoginController {
             body.put("privileges", List.of());
             return ResponseEntity.status(401).header(HttpHeaders.CACHE_CONTROL, "no-store").body(body);
         }
+        body.put("id", me.id());
         body.put("user", me.user());
         body.put("owner", me.owner());
         body.put("roles", me.roles());

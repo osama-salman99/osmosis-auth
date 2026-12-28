@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 public class Access {
 
     /** A signed-in person: the answer /api/me gives. */
-    public record Me(String user, boolean owner, List<String> roles, List<String> privileges) {}
+    public record Me(String id, String user, boolean owner, List<String> roles, List<String> privileges) {}
 
     private final String ssoKey;
     private final String owner;
@@ -66,12 +66,12 @@ public class Access {
     public Me resolve(String cookie) {
         SsoCookie.Identity id = identity(cookie);
         if (id == null) return null;
-        if (id.owner()) return new Me(owner, true, List.of(Roles.OWNER), Roles.privileges(Roles.OWNER));
+        if (id.owner()) return new Me(AccountIds.OWNER, owner, true, List.of(Roles.OWNER), Roles.privileges(Roles.OWNER));
         Optional<UserStore.User> u = store.find(id.user());
         if (u.isEmpty()) return null;
         if (id.issuedAt() <= u.get().sessionsValidAfter()) return null;
         List<String> roles = activeRoles(u.get(), Instant.now().getEpochSecond());
-        return new Me(id.user(), false, roles, Roles.privileges(roles));
+        return new Me(u.get().id(), id.user(), false, roles, Roles.privileges(roles));
     }
 
     /** The roles that count for an account right now: not those given for a while that is over. */

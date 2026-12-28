@@ -105,7 +105,7 @@ class RolesTest {
 
     private static List<String> effective(String... held) {
         List<UserStore.Held> roles = Stream.of(held).map(r -> new UserStore.Held(r, null)).toList();
-        return Access.effectiveRoles(new UserStore.User("someone", "", roles, 0, null, 0, null))
+        return Access.effectiveRoles(new UserStore.User("", "someone", "", roles, 0, null, 0, null))
                 .stream().map(UserStore.Held::role).toList();
     }
 

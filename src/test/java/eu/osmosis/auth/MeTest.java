@@ -52,6 +52,10 @@ class MeTest {
         Accounts.addBcrypt(store, "waiter", "unused here", null);
     }
 
+    String id(String name) {
+        return store.find(name).orElseThrow().id();
+    }
+
     String me(Cookie c, int expected) throws Exception {
         MockHttpServletRequestBuilder b = get("/api/me");
         if (c != null) b = b.cookie(c);
@@ -69,13 +73,13 @@ class MeTest {
 
     @Test
     void theOwner() throws Exception {
-        assertEquals("{\"user\":\"tester\",\"owner\":true,\"roles\":[\"osmosis\"],\"privileges\":[\"*\"]}",
+        assertEquals("{\"id\":\"" + AccountIds.OWNER + "\",\"user\":\"tester\",\"owner\":true,\"roles\":[\"osmosis\"],\"privileges\":[\"*\"]}",
                 me(Accounts.owner(), 200));
     }
 
     @Test
     void aGuest() throws Exception {
-        assertEquals("{\"user\":\"guestie\",\"owner\":false,\"roles\":[\"guest\"],\"privileges\":[\"notes:view\"]}",
+        assertEquals("{\"id\":\"" + id("guestie") + "\",\"user\":\"guestie\",\"owner\":false,\"roles\":[\"guest\"],\"privileges\":[\"notes:view\"]}",
                 me(Accounts.user("guestie"), 200));
     }
 
@@ -83,13 +87,13 @@ class MeTest {
     void someoneWithTwoRolesReachesWhatEitherDoes() throws Exception {
         // In the order the roles are listed, whatever order they were given in, and each privilege once.
         Accounts.give(store, "guestie", "editor", "guest");
-        assertEquals("{\"user\":\"guestie\",\"owner\":false,\"roles\":[\"guest\",\"editor\"],"
+        assertEquals("{\"id\":\"" + id("guestie") + "\",\"user\":\"guestie\",\"owner\":false,\"roles\":[\"guest\",\"editor\"],"
                 + "\"privileges\":[\"notes:view\",\"notes:edit\"]}", me(Accounts.user("guestie"), 200));
     }
 
     @Test
     void someoneWhoseRoleWasTakenAway() throws Exception {
-        assertEquals("{\"user\":\"waiter\",\"owner\":false,\"roles\":[],\"privileges\":[]}",
+        assertEquals("{\"id\":\"" + id("waiter") + "\",\"user\":\"waiter\",\"owner\":false,\"roles\":[],\"privileges\":[]}",
                 me(Accounts.user("waiter"), 200));
     }
 

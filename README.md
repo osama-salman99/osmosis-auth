@@ -131,16 +131,24 @@ the request says.
 
 ## Who is signed in: `/api/me`
 
-`GET /api/me` answers with the visitor's own name, roles and privileges, nothing about anyone else:
+`GET /api/me` answers with the visitor's own id, name, roles and privileges, nothing about anyone else:
 
 ```json
-{"user":"someone","owner":false,"roles":["guest"],"privileges":["notes:view"]}
+{"id":"5f0c1a52-6d1b-4c0e-9f57-0f2f3a8d9c11","user":"someone","owner":false,"roles":["guest"],"privileges":["notes:view"]}
 ```
 
 Signed out, expired, signed out everywhere or removed: 401 with
 `{"user":null,"roles":[],"privileges":[]}`. The owner is answered without the database. The
 landing page at `https://<domain>` may read it from the browser (CORS, with credentials, GET only,
 for exactly that origin); no other origin and no other route gets CORS headers.
+
+**What an app keeps for a person belongs under `id`, not under the name.** The id is made with the account, never
+changes and never comes back; a name is free again once its account is removed. The owner's is always
+`00000000-0000-0000-0000-000000000001`, which no other account can get.
+
+An app with no cookie at hand (a program acting for someone) asks `GET /internal/rights?id=<id>` or `?user=<name>`,
+answered on this machine only: the id, today's name, the privileges, and the moment (`since`) up to which anything
+given in their name no longer counts. Someone without any rights is answered exactly like a name or an id nobody has.
 
 ## Settings
 
