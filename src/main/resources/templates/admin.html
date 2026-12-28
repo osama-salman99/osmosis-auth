@@ -947,7 +947,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       unsent = url; invite.classList.add('primary'); invite.replaceChildren(el('span', null, label));
     }
     if (navigator.share) {
-      navigator.share({ title: 'osmosis', text: 'Ask for an account here, and I’ll let you in. The link works once, for a week.', url: url })
+      // The link goes inside the text: given apart, the iPhone's Copy keeps two things and most apps paste only the words.
+      navigator.share({ text: 'Ask for an account here, and I’ll let you in. The link works once, for a week.\n' + url })
         .catch(function (e) { if (e.name === 'NotAllowedError') again('Share link'); });   // else: closed the sheet
       return;
     }
