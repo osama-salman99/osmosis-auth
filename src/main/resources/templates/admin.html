@@ -251,18 +251,20 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .risk.wide { color: var(--danger); }
   .risk.own { color: var(--soft); }
   .mark { display: inline-flex; }
+  .who { display: none; flex-direction: column; align-items: flex-start; gap: 2px; }
   .mark svg { width: 20px; height: 20px; }
   .mark.yes { color: var(--brand-ink); }
   .mark.no { color: color-mix(in srgb, var(--soft) 45%, transparent); }
   /* While roles are being picked for someone, the other roles' columns fade, so theirs read on their own. */
-  .privs .rh, .privs .mark { transition: opacity var(--state) ease; }
+  .privs .rh, .privs .mark, .who .tag { transition: opacity var(--state) ease; }
   .privs .dim { opacity: .25; }
-  @media (prefers-reduced-motion: reduce) { .privs .rh, .privs .mark { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .privs .rh, .privs .mark, .who .tag { transition: none; } }
   .key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 16px var(--x) 0;
     font-size: var(--f-note); color: var(--soft); }
   .key span { display: inline-flex; align-items: center; gap: 6px; }
   .key svg { width: 16px; height: 16px; flex: none; }
   .key .wide svg { color: var(--danger); }
+  .privs .key .all { display: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (display-mode: standalone) and (orientation: portrait) {
     /* The page scrolls inside its own box here, and a stuck header is measured from inside that box's top
@@ -464,12 +466,13 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     .pick .what { grid-column: 2; }
     .opt > .until, .opt > .left { position: absolute; top: 4px; right: 8px; }
     .opt > .left { height: 36px; }
-    .privs .thead { display: grid; }
-    /* Three roles on a phone: slim columns and a tighter heading, so what a privilege allows keeps most of the row. */
-    .privs .cols { grid-template-columns: 18px minmax(0, 1fr) repeat(var(--roles, 3), 54px); column-gap: 6px; padding-right: 8px; }
+    /* No room for a column per role: each privilege names the roles that hold it on its right, however many roles
+       there are. The owner's is left out, as it holds every one (the key under the list says so). */
+    .privs .cols { grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 6px; }
     .privs .row { --from: calc(var(--x) + 24px); }
-    .privs .rh { font-size: var(--f-cap); letter-spacing: 0; }
-    .privs .cells .what2, .privs .cells .risk, .privs .cells .mark { grid-row: auto; }
+    .privs .mark { display: none; }
+    .privs .who { display: flex; }
+    .privs .key .all { display: inline-flex; }
     .edit-bar .gap { flex-basis: 100%; height: 0; }
     .edit-bar .btn { flex: 1; }
   }
@@ -1261,6 +1264,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     });
   }
   function drawPrivileges(privs) {
+    var everything = (roles.filter(function (r) { return !r.assignable; })[0] || {}).name || '';
     var names = roles.map(function (r) { return r.name; });
     privList.parentNode.style.setProperty('--roles', String(names.length || 1));
     while (privHead.children.length > 3) privHead.removeChild(privHead.lastChild);
@@ -1295,16 +1299,22 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
         m.title = r.toUpperCase() + (has ? ' holds this' : ' does not hold this');
         c.appendChild(m);
       });
+      var who = el('span', 'who');
+      names.forEach(function (r) {
+        if (r === everything || (p.roles || []).indexOf(r) < 0) return;
+        var t = tag(r); t.setAttribute('data-role', r); who.appendChild(t);
+      });
+      c.appendChild(who);
       li.appendChild(c);
       rows.appendChild(li);
     });
     privList.replaceChildren.apply(privList, items);
     showRoles(shownRoles);
-    var key = [];
+    var key = [], all = el('span', 'all');
+    all.appendChild(tag(everything)); all.appendChild(document.createTextNode('Holds everything')); key.push(all);
     if (wide) { var k = el('span', 'wide'); k.appendChild(icon(WARN)); k.appendChild(document.createTextNode('Reaches the whole server')); key.push(k); }
     if (own) { var o = el('span'); o.appendChild(icon(LOCK)); o.appendChild(document.createTextNode('Owner only')); key.push(o); }
     privKey.replaceChildren.apply(privKey, key);
-    privKey.hidden = key.length === 0;
   }
 
   // Tabs: the open one is kept in the address (#privileges), so a reload or a shared link opens it again.
