@@ -64,13 +64,14 @@ public class AdminController {
     private final UserStore store;
     private final WebPush push;
     private final PushStore phones;
+    private final InviteStore invites;
     private final AccountThrottle throttle;
     private final OwnerSignOut ownerSignOut;
 
     public AdminController(@Value("${SSO_SIGNING_KEY:}") String ssoKey,
                            @Value("${app.admin.username:}") String owner,
                            Site site, Access access, UserStore store, WebPush push, PushStore phones,
-                           AccountThrottle throttle, OwnerSignOut ownerSignOut) {
+                           InviteStore invites, AccountThrottle throttle, OwnerSignOut ownerSignOut) {
         this.ssoKey = ssoKey;
         this.owner = owner;
         this.site = site;
@@ -78,6 +79,7 @@ public class AdminController {
         this.store = store;
         this.push = push;
         this.phones = phones;
+        this.invites = invites;
         this.throttle = throttle;
         this.ownerSignOut = ownerSignOut;
     }
@@ -115,7 +117,6 @@ public class AdminController {
         mv.addObject("csrf", csrfToken(cookie));
         mv.addObject("owner", owner);
         mv.addObject("logo", LOGO);
-        mv.addObject("inviteUrl", site.loginUrl() + "signup");
         mv.addObject("signOutUrl", site.logoutUrl(site.adminUrl()));
         return mv;
     }
@@ -253,6 +254,22 @@ public class AdminController {
         // again (a new cookie) takes it up and its next change still goes through.
         body.put("csrf", csrfToken(cookie));
         return json(200, body);
+    }
+
+    /** A new invite to sign up, as the link to send: it works once, for a week. */
+    @PostMapping(value = "/api/invites", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<?> invite(@CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                                    HttpServletRequest request) {
+        ResponseEntity<?> refused = changeAllowed(cookie, request, null);
+        if (refused != null) return refused;
+        try {
+            String invite = invites.make(Instant.now().getEpochSecond());
+            log.info("Owner made an invite");
+            return json(200, Map.of("url", site.loginUrl() + "signup?invite=" + invite));
+        } catch (UserStore.Unavailable e) {
+            return json(503, Map.of("error", "unavailable"));
+        }
     }
 
     @PostMapping(value = "/api/users/{name}/role", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -89,9 +89,15 @@ class DatabaseDownTest {
                 .andExpect(content().string(Matchers.containsString("Accounts are down")))
                 .andReturn();
         assertTrue(Accounts.ssoSet(r) == null);
-        mvc.perform(SignupTest.signup("192.0.2.1", "newcomer"))
+        mvc.perform(SignupTest.signup("A".repeat(22), "192.0.2.1", "newcomer", "a long enough password", "a long enough password"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().string(Matchers.containsString("Accounts are down")));
+        // An invite that can't be checked is not called used; without one there is nothing to check.
+        mvc.perform(get("/signup").param("invite", "A".repeat(22)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(Matchers.containsString("Accounts are down")));
+        mvc.perform(get("/signup")).andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("Invite only")));
         mvc.perform(AdminDashboardTest.onAdmin(get("/api/users")).cookie(Accounts.owner()))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").value("unavailable"));

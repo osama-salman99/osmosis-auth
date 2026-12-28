@@ -439,9 +439,14 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   (function () {
     var p = location.pathname;
     if (p !== '/login' && p !== '/signup') return;
-    // A notice (waiting, no access) comes back as the sign-in form; a refused form as itself, empty.
-    var next = /*[[${next}]]*/ '', notice = /*[[${kind != null}]]*/ false;
-    history.replaceState(history.state, '', (p === '/signup' && !notice ? '/signup' : '/') + (next ? '?next=' + encodeURIComponent(next) : ''));
+    // A notice (waiting, no access) comes back as the sign-in form; a refused form as itself, empty, with its
+    // invite; "invite only" as itself.
+    var next = /*[[${next}]]*/ '', invite = /*[[${kind == null ? invite : null}]]*/ '';
+    var stays = p === '/signup' && /*[[${kind == null or kind == 'uninvited' or kind == 'oldinvite'}]]*/ false;
+    var q = [];
+    if (next) q.push('next=' + encodeURIComponent(next));
+    if (stays && invite) q.push('invite=' + encodeURIComponent(invite));
+    history.replaceState(history.state, '', (stays ? '/signup' : '/') + (q.length ? '?' + q.join('&') : ''));
   })();
 </script>
 <script th:attr="nonce=${nonce}" th:fragment="form-script">

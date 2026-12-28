@@ -94,9 +94,9 @@ class AdminDashboardTest {
     }
 
     @Test
-    void theInviteButtonCarriesTheSignUpLinkAndSignOutAsksTwice() throws Exception {
+    void thePageHasAnInviteButtonAndSignOutAsksTwice() throws Exception {
         mvc.perform(onAdmin(get("/")).cookie(owner)).andExpect(status().isOk())
-                .andExpect(content().string(Matchers.containsString("id=\"invite\" data-url=\"https://auth.example.test/signup\"")))
+                .andExpect(content().string(Matchers.containsString("id=\"invite\"")))
                 .andExpect(content().string(Matchers.containsString("twoStep(signOut, 'Sign out?'")));
     }
 

@@ -39,6 +39,8 @@ class PagePolicyTest {
     @Autowired
     MockMvc mvc;
     @Autowired
+    InviteStore invites;
+    @Autowired
     UserStore store;
 
     @BeforeEach
@@ -71,7 +73,8 @@ class PagePolicyTest {
     @Test
     void everyPageHoldsOnlyScriptsThatMayRun() throws Exception {
         check("sign in", get("/").param("next", "https://notes.example.test/"));
-        check("sign up", get("/signup"));
+        check("sign up", get("/signup").param("invite", invites.make(Accounts.now())));
+        check("invite only", get("/signup"));
         check("sign out", get("/logout").cookie(Accounts.user("guestie")));
         check("admin", AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.owner()));
         check("no access", AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.user("guestie")).accept(MediaType.TEXT_HTML));

@@ -3,6 +3,7 @@ package eu.osmosis.auth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Instant;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,8 +15,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Anyone may ask for an account; nobody gets in with one until the owner gives it a role on the
- * admin dashboard. A sign-up never sets a cookie.
+ * Whoever holds an invite from the owner ({@link InviteStore}) may ask for an account, once; nobody gets in with
+ * one until the owner gives it a role on the admin dashboard. A sign-up never sets a cookie.
  */
 @Controller
 public class SignupController {
@@ -27,6 +28,7 @@ public class SignupController {
     private final Site site;
     private final Passwords passwords;
     private final UserStore store;
+    private final InviteStore invites;
     private final SignupThrottle throttle;
     private final Notifier notifier;
     private final ClientIp clientIp;
@@ -34,13 +36,14 @@ public class SignupController {
     public SignupController(@Value("${app.admin.username:}") String owner,
                             // At most this many accounts waiting for a role at once.
                             @Value("${osmosis.auth.signup.max-waiting:50}") int maxWaiting,
-                            Site site, Passwords passwords, UserStore store, SignupThrottle throttle,
-                            Notifier notifier, ClientIp clientIp) {
+                            Site site, Passwords passwords, UserStore store, InviteStore invites,
+                            SignupThrottle throttle, Notifier notifier, ClientIp clientIp) {
         this.owner = owner;
         this.maxWaiting = maxWaiting;
         this.site = site;
         this.passwords = passwords;
         this.store = store;
+        this.invites = invites;
         this.throttle = throttle;
         this.notifier = notifier;
         this.clientIp = clientIp;
@@ -52,8 +55,17 @@ public class SignupController {
     }
 
     @GetMapping("/signup")
-    public String form(@RequestParam(required = false) String next, Model model) {
-        model.addAttribute("next", site.checkedNext(next));
+    public String form(@RequestParam(required = false) String next,
+                       @RequestParam(defaultValue = "") String invite,
+                       HttpServletResponse response,
+                       Model model) {
+        keep(model, next, invite);
+        // Opening the link uses nothing up: chat apps open it too, for its preview.
+        try {
+            if (!invites.open(invite, now())) return uninvited(response, model, invite, 200);
+        } catch (UserStore.Unavailable e) {
+            return refuse(response, model, 503, "unavailable");
+        }
         return "signup";
     }
 
@@ -62,10 +74,11 @@ public class SignupController {
                          @RequestParam(defaultValue = "") String password,
                          @RequestParam(defaultValue = "") String confirm,
                          @RequestParam(required = false) String next,
+                         @RequestParam(defaultValue = "") String invite,
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        model.addAttribute("next", site.checkedNext(next));
+        keep(model, next, invite);
         String name = UserNames.normalize(username);
         model.addAttribute("username", UserNames.wellFormed(name) ? name : "");
 
@@ -74,6 +87,13 @@ public class SignupController {
         if (!sameOrigin(request)) {
             return refuse(response, model, 403, "origin");
         }
+        // Before anything is counted: without an invite nobody can use up the limits the invited share.
+        try {
+            if (!invites.open(invite, now())) return uninvited(response, model, invite, 403);
+        } catch (UserStore.Unavailable e) {
+            return refuse(response, model, 503, "unavailable");
+        }
+        // Everything refused from here on leaves the invite good for another try.
         if (!UserNames.wellFormed(name)) return refuse(response, model, 400, "name");
         if (!UserNames.passwordAcceptable(password)) return refuse(response, model, 400, "password");
         if (!password.equals(confirm)) return refuse(response, model, 400, "confirm");
@@ -91,9 +111,12 @@ public class SignupController {
             // A free name, a taken one and a reserved one (the owner's among them) all get the very same
             // answer, as slowly and as rarely: sign-up cannot be used to find out which names exist. The
             // person finds out from the owner, who sees their code only when the account was really made.
-            boolean made = !UserNames.reserved(name, owner)
-                    && store.create(name, hash, Instant.now().getEpochSecond(), code);
-            if (made) {
+            // The invite is used up either way, for the same reason.
+            long now = now();
+            Optional<Boolean> made = invites.use(invite, now,
+                    () -> !UserNames.reserved(name, owner) && store.create(name, hash, now, code));
+            if (made.isEmpty()) return uninvited(response, model, invite, 403);   // used a moment ago, by the same form sent twice
+            if (made.get()) {
                 log.info("New account made, waiting for the owner's approval");
                 notifier.newSignup();
             } else {
@@ -108,6 +131,23 @@ public class SignupController {
         // Counted whether or not the name was free, or the day's cap would tell the two apart.
         throttle.recordAnswered();
         model.addAttribute("kind", "waiting");
+        return "notice";
+    }
+
+    private static long now() {
+        return Instant.now().getEpochSecond();
+    }
+
+    // What the form carries on to its next showing.
+    private void keep(Model model, String next, String invite) {
+        model.addAttribute("next", site.checkedNext(next));
+        model.addAttribute("invite", InviteStore.wellFormed(invite) ? invite : "");
+    }
+
+    /** No form without an invite: a page that says to ask the owner for one, or for a new one when this one is over. */
+    private static String uninvited(HttpServletResponse response, Model model, String invite, int status) {
+        response.setStatus(invite.isEmpty() ? status : 410);
+        model.addAttribute("kind", invite.isEmpty() ? "uninvited" : "oldinvite");
         return "notice";
     }
 

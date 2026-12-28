@@ -562,7 +562,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   <header class="top">
     <th:block th:utext="${logo}"></th:block>
     <h1>Admin</h1>
-    <button class="btn" type="button" id="invite" th:data-url="${inviteUrl}" data-url="/signup" title="Send someone the link to ask for an account">
+    <button class="btn" type="button" id="invite" title="Send someone a link to ask for an account: it works once, for a week">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20a6 6 0 0 1 12 0"></path><path d="M19 8v6"></path><path d="M16 11h6"></path></svg>
       <span>Invite</span>
     </button>
@@ -904,21 +904,35 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     }).catch(function () { others.disabled = false; say(UNSAVED); });
   });
 
-  // Invite: the phone's share sheet with the sign-up link, or the link copied where there is none.
+  // Invite: a new link each time (it works once, for a week), in the phone's share sheet, or copied where there is none.
   var invite = document.getElementById('invite');
-  invite.addEventListener('click', function () {
-    var url = new URL(invite.getAttribute('data-url'), location.href).href;
-    var face = Array.prototype.slice.call(invite.childNodes);
-    function copied(ok) {
-      invite.classList.add('done'); invite.replaceChildren(el('span', null, ok ? 'Link copied' : url));
-      setTimeout(function () { invite.classList.remove('done'); invite.replaceChildren.apply(invite, face); }, ok ? 2000 : 6000);
+  var inviteFace = Array.prototype.slice.call(invite.childNodes);
+  var unsent = null;   // made, but the browser wanted a fresh tap before sharing or copying it
+  function sendInvite(url) {
+    unsent = null;
+    invite.classList.remove('primary'); invite.replaceChildren.apply(invite, inviteFace);
+    function again(label) {
+      unsent = url; invite.classList.add('primary'); invite.replaceChildren(el('span', null, label));
     }
     if (navigator.share) {
-      navigator.share({ title: 'osmosis', text: 'Ask for an account here, and I’ll let you in.', url: url })
-        .catch(function () { /* closed the sheet */ });
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(url).then(function () { copied(true); }, function () { copied(false); });
-    } else copied(false);
+      navigator.share({ title: 'osmosis', text: 'Ask for an account here, and I’ll let you in. The link works once, for a week.', url: url })
+        .catch(function (e) { if (e.name === 'NotAllowedError') again('Share link'); });   // else: closed the sheet
+      return;
+    }
+    navigator.clipboard.writeText(url).then(function () {
+      invite.classList.add('done'); invite.replaceChildren(el('span', null, 'Link copied'));
+      setTimeout(function () { invite.classList.remove('done'); if (!unsent) invite.replaceChildren.apply(invite, inviteFace); }, 2000);
+    }, function () { again('Copy link'); });
+  }
+  invite.addEventListener('click', function () {
+    if (unsent) { sendInvite(unsent); return; }
+    invite.disabled = true;
+    call('POST', '/api/invites').then(function (res) {
+      invite.disabled = false;
+      if (res.status !== 200) { failed(res); return; }
+      say('');
+      sendInvite(res.body.url);
+    }).catch(function () { invite.disabled = false; say(UNSAVED); });
   });
 
   function deleteButton(u, label, ask) {

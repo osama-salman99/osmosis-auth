@@ -5,7 +5,6 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -113,8 +112,6 @@ public class UserStore {
         ensureReady();
         try {
             return work.get();
-        } catch (DuplicateKeyException e) {
-            throw e;
         } catch (DataAccessException | IllegalStateException e) {
             log.warn("User database: {} failed ({})", what, e.getClass().getSimpleName());
             throw new Unavailable(what);
@@ -141,14 +138,13 @@ public class UserStore {
 
     /** As above, with the code its owner was shown at sign-up. */
     public boolean create(String username, String passwordHash, long now, String signupCode) {
-        try {
-            return run("create", () -> jdbc.sql("INSERT INTO users (username, password_hash, role, created_at, "
-                            + "last_sign_in, sessions_valid_after, signup_code) VALUES (?, ?, NULL, ?, NULL, ?, ?)")
-                    .params(username, passwordHash, now, now, signupCode)
-                    .update()) == 1;
-        } catch (DuplicateKeyException e) {
-            return false;
-        }
+        // A taken name is not an error to the database: PostgreSQL would undo the used-up invite with it, and an
+        // invite that survives would tell the asker that the name is taken.
+        return run("create", () -> jdbc.sql("INSERT INTO users (username, password_hash, role, created_at, "
+                        + "last_sign_in, sessions_valid_after, signup_code) VALUES (?, ?, NULL, ?, NULL, ?, ?) "
+                        + "ON CONFLICT DO NOTHING")
+                .params(username, passwordHash, now, now, signupCode)
+                .update()) == 1;
     }
 
     /** How many accounts are waiting for the owner to give them a role. */

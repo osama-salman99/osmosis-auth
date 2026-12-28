@@ -37,29 +37,31 @@ class SignupCapsTest {
     MockMvc mvc;
     @Autowired
     UserStore store;
+    @Autowired
+    InviteStore invites;
 
     @Test
     void noMoreThanTheCapMayWait() throws Exception {
-        mvc.perform(SignupTest.signup("198.51.100.1", "first")).andExpect(status().isOk());
-        mvc.perform(SignupTest.signup("198.51.100.2", "second")).andExpect(status().isOk());
-        mvc.perform(SignupTest.signup("198.51.100.3", "third"))
+        mvc.perform(SignupTest.signup(invites, "198.51.100.1", "first")).andExpect(status().isOk());
+        mvc.perform(SignupTest.signup(invites, "198.51.100.2", "second")).andExpect(status().isOk());
+        mvc.perform(SignupTest.signup(invites, "198.51.100.3", "third"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(content().string(Matchers.containsString("Too many people are waiting")));
         assertTrue(store.find("third").isEmpty());
         // Once the owner lets one in, there is room again.
         store.setRole("first", "guest");
-        mvc.perform(SignupTest.signup("198.51.100.4", "third")).andExpect(status().isOk());
+        mvc.perform(SignupTest.signup(invites, "198.51.100.4", "third")).andExpect(status().isOk());
     }
 
     @Test
     void noMoreThanTheDaysCapFromAnywhere() throws Exception {
-        mvc.perform(SignupTest.signup("198.51.100.5", "one")).andExpect(status().isOk());
-        mvc.perform(SignupTest.signup("198.51.100.6", "two")).andExpect(status().isOk());
+        mvc.perform(SignupTest.signup(invites, "198.51.100.5", "one")).andExpect(status().isOk());
+        mvc.perform(SignupTest.signup(invites, "198.51.100.6", "two")).andExpect(status().isOk());
         store.setRole("one", "guest");
         store.setRole("two", "guest");
-        mvc.perform(SignupTest.signup("198.51.100.7", "three")).andExpect(status().isOk());
+        mvc.perform(SignupTest.signup(invites, "198.51.100.7", "three")).andExpect(status().isOk());
         store.setRole("three", "guest");
-        mvc.perform(SignupTest.signup("198.51.100.8", "four"))
+        mvc.perform(SignupTest.signup(invites, "198.51.100.8", "four"))
                 .andExpect(status().isTooManyRequests());
         assertTrue(store.find("four").isEmpty());
     }

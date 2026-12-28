@@ -33,10 +33,12 @@ class PageCacheTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    InviteStore invites;
 
     @Test
     void theSignInPagesStylesheetIsKeptOnlyWithTheReleaseInItsAddress() throws Exception {
-        for (String page : new String[] {"/", "/signup"}) {
+        for (String page : new String[] {"/", "/signup", "/signup?invite=" + invites.make(Accounts.now())}) {
             mvc.perform(AdminDashboardTest.onAuth(get(page))).andExpect(status().isOk())
                     .andExpect(content().string(containsString("/brand.css?v=")));
         }
@@ -66,7 +68,7 @@ class PageCacheTest {
     /** The sign-in and sign-up pages, and a refused sign-in, are never kept: each carries a one-time form. */
     @Test
     void theSignInPagesAreNeverKept() throws Exception {
-        for (String page : new String[] {"/", "/signup"}) {
+        for (String page : new String[] {"/", "/signup", "/signup?invite=" + invites.make(Accounts.now())}) {
             mvc.perform(AdminDashboardTest.onAuth(get(page))).andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-store"));
         }
@@ -92,7 +94,7 @@ class PageCacheTest {
         mvc.perform(AdminDashboardTest.onAdmin(get("/")).cookie(Accounts.owner())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("/favicon.svg?v=")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("\"/favicon.svg\""))));
-        for (String page : new String[] {"/", "/signup"}) {
+        for (String page : new String[] {"/", "/signup", "/signup?invite=" + invites.make(Accounts.now())}) {
             mvc.perform(AdminDashboardTest.onAuth(get(page))).andExpect(status().isOk())
                     .andExpect(content().string(containsString("/favicon.svg?v=")));
         }

@@ -10,7 +10,7 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
 ## What it does
 
 - One login page and one cookie for every service under a domain.
-- Sign-up for others, with an admin dashboard where the owner hands out roles, for good or for a while.
+- Sign-up by invite, with an admin dashboard where the owner hands out roles, for good or for a while.
 - Answers the services' question "who is this cookie, and what may they do?" (`/api/me`).
 - Guards sites that cannot check the cookie themselves, through the proxy (`/verify`).
 - Slows password guessing per address and per account.
@@ -64,14 +64,18 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
 
 ## Signing up
 
-`/signup` (linked from the login page) asks for a name and a password twice.
+`/signup` (linked from the login page, and where any app can send people) needs an invite; without one it only
+says to ask the owner for a link. With one it asks for a name and a password twice.
 
+- An invite is a link the owner makes on the admin dashboard (`/signup?invite=...`, `POST /api/invites`). It
+  works once, for 7 days. Opening it uses nothing up, nor does a form that is refused (a typing mistake, a
+  limit below). Only its hash is kept, in the `signup_invites` table.
 - Names: 3 to 32 of `a-z 0-9 . _ -`, starting with a letter or a digit, kept in lower case. A taken
   name, a reserved one (`admin`, `root`, `guest`, `osmosis`, ...) and the owner's own get the same answer as
-  a free one, and nothing is made.
+  a free one and use the invite up like one, and nothing is made.
 - The answer shows a six-digit code. The owner sees the code of every account that waits, and lets in
   whoever can tell them theirs: someone who took another person's name first has a different code. The same
-  name and password always give the same code, so a lost one comes back by asking again.
+  name and password always give the same code, so a lost one comes back by asking again with a new invite.
 - Passwords: 8 to 128 characters.
 - Limits: 5 sign-ups an hour from one address (or one IPv6 network, a /64), 30 a day from everywhere together, and at most 50
   accounts waiting for a role at once. The form only counts when the browser says it came from
@@ -94,7 +98,9 @@ when it last signed in, and lets the owner:
   over the account reaches nothing anywhere, signs in to "Your access has ended", and shows as ended
   on the dashboard until the owner gives it a role again;
 - **sign out everywhere**: every cookie the account already has stops working;
-- remove the account.
+- remove the account;
+- **invite** someone: each tap makes a new link to `/signup` that works once, for a week, and opens the phone's
+  share sheet with it (or copies it where there is none).
 
 Here each change counts at once; the services keep the login's answer for up to 15 seconds, so a
 role taken away or a sign-out reaches them within that.

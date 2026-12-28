@@ -84,7 +84,22 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     </div>
   </section>
 
-  <section class="panel" th:unless="${kind} == 'noaccess' or ${kind} == 'signout'">
+  <!--/* Sign-up without a working invite. Other apps send people here too. */-->
+  <section class="panel" th:if="${kind} == 'uninvited' or ${kind} == 'oldinvite'">
+    <p class="big wait">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1-1"></path></svg>
+      <span th:text="${kind} == 'uninvited' ? 'Invite only' : 'This link is used or too old'">Invite only</span>
+    </p>
+    <p class="sub" th:text="${kind} == 'uninvited' ? 'Ask the owner for an invite link.' : 'Ask the owner for a new one.'">Ask the owner for an invite link.</p>
+    <div class="actions">
+      <a class="btn" th:href="${assets} + '?next=' + ${#uris.escapeQueryParam(next ?: '')}" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg>
+        <span>Back to sign in</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="panel" th:unless="${kind} == 'noaccess' or ${kind} == 'signout' or ${kind} == 'uninvited' or ${kind} == 'oldinvite'">
     <p class="big wait">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
       <span th:text="${kind} == 'ended' ? 'Your access has ended' : 'Request sent'">Request sent</span>
@@ -93,7 +108,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     <!--/* The same words whether or not the name was free: which it was, only the owner can say. */-->
     <th:block th:unless="${kind} == 'ended'">
       <p class="code" th:text="${code}">000 000</p>
-      <p class="sub">Give the owner this code. If they can't find it, ask again with another name.</p>
+      <p class="sub">Give the owner this code. If they can't find it, ask them for a new invite and pick another name.</p>
     </th:block>
     <div class="actions">
       <a class="btn" th:href="${assets} + '?next=' + ${#uris.escapeQueryParam(next ?: '')}" href="/">

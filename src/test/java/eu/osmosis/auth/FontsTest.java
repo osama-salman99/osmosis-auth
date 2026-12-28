@@ -27,10 +27,12 @@ class FontsTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    InviteStore invites;
 
     @Test
     void thePagesAskNoOneElseForFonts() throws Exception {
-        for (String path : new String[] {"/", "/signup"}) {
+        for (String path : new String[] {"/", "/signup", "/signup?invite=" + invites.make(Accounts.now())}) {
             mvc.perform(get(path)).andExpect(status().isOk())
                     .andExpect(content().string(not(containsString("fonts.googleapis.com"))))
                     .andExpect(content().string(containsString("/fonts/manrope-v23-latin.woff2")));

@@ -33,7 +33,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Anyone may ask for an account; it waits for the owner with no role and no cookie, the owner gets
+ * Whoever was invited may ask for an account, here with a new invite each time (InviteTest has the rest); it waits for the owner with no role and no cookie, the owner gets
  * a push that names nobody, and only this page may send the form.
  */
 @SpringBootTest
@@ -68,6 +68,8 @@ class SignupTest {
     MockMvc mvc;
     @Autowired
     UserStore store;
+    @Autowired
+    InviteStore invites;
     // A busy hash gives up after 200 ms, for the test that holds both slots.
     @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswordsQuickBusy")
     Passwords passwords;
@@ -77,8 +79,9 @@ class SignupTest {
         PUSHES.clear();
     }
 
-    static MockHttpServletRequestBuilder signup(String ip, String name, String password, String confirm) {
+    static MockHttpServletRequestBuilder signup(String invite, String ip, String name, String password, String confirm) {
         return post("/signup")
+                .param("invite", invite)
                 .with(req -> {
                     req.setRemoteAddr(ip);
                     return req;
@@ -90,8 +93,16 @@ class SignupTest {
                 .param("confirm", confirm);
     }
 
-    static MockHttpServletRequestBuilder signup(String ip, String name) {
-        return signup(ip, name, "a long enough password", "a long enough password");
+    static MockHttpServletRequestBuilder signup(InviteStore invites, String ip, String name) {
+        return signup(invites.make(Accounts.now()), ip, name, "a long enough password", "a long enough password");
+    }
+
+    MockHttpServletRequestBuilder signup(String ip, String name, String password, String confirm) {
+        return signup(invites.make(Accounts.now()), ip, name, password, confirm);
+    }
+
+    MockHttpServletRequestBuilder signup(String ip, String name) {
+        return signup(invites, ip, name);
     }
 
     @Test
@@ -100,7 +111,7 @@ class SignupTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.matchesPattern(
                         "(?s).*href=\"/signup\\?next=https(:|%3A)(//|%2F%2F)notes\\.example\\.test.*")));
-        mvc.perform(get("/signup"))
+        mvc.perform(get("/signup").param("invite", invites.make(Accounts.now())))
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Ask for access")));
     }
@@ -112,7 +123,7 @@ class SignupTest {
                 .andExpect(content().string(Matchers.containsString("Sign in to Notes")))
                 .andExpect(content().string(Matchers.containsString("data-own=\"https://notes.example.test/favicon.svg\"")))
                 .andExpect(content().string(Matchers.containsString("data-busy=")));
-        mvc.perform(get("/signup"))
+        mvc.perform(get("/signup").param("invite", invites.make(Accounts.now())))
                 .andExpect(content().string(Matchers.containsString("aria-controls=\"p\"")))
                 .andExpect(content().string(Matchers.containsString("aria-controls=\"c\"")))
                 .andExpect(content().string(Matchers.containsString("form.setAttribute('aria-busy'")));
@@ -145,22 +156,24 @@ class SignupTest {
     @Test
     void aFormFromAnywhereElseIsRefused() throws Exception {
         String pw = "a long enough password";
+        String invite = invites.make(Accounts.now());   // a good one, so only where the form came from is wrong
         // No Origin and no Sec-Fetch-Site at all.
-        mvc.perform(post("/signup").param("username", "mallory").param("password", pw).param("confirm", pw))
+        mvc.perform(post("/signup").param("invite", invite).param("username", "mallory").param("password", pw).param("confirm", pw))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/signup").header("Sec-Fetch-Site", "cross-site")
-                        .param("username", "mallory").param("password", pw).param("confirm", pw))
+                        .param("invite", invite).param("username", "mallory").param("password", pw).param("confirm", pw))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/signup").header("Sec-Fetch-Site", "same-site")
                         .header("Origin", "https://notes.example.test")
-                        .param("username", "mallory").param("password", pw).param("confirm", pw))
+                        .param("invite", invite).param("username", "mallory").param("password", pw).param("confirm", pw))
                 .andExpect(status().isForbidden());
         for (String origin : new String[] {"https://evil.example", "https://auth.example.test.evil.example", "null"}) {
             mvc.perform(post("/signup").header("Origin", origin)
-                            .param("username", "mallory").param("password", pw).param("confirm", pw))
+                            .param("invite", invite).param("username", "mallory").param("password", pw).param("confirm", pw))
                     .andExpect(status().isForbidden());
         }
         assertTrue(store.find("mallory").isEmpty());
+        assertTrue(invites.open(invite, Accounts.now()), "used up by a form from elsewhere");
         assertNull(PUSHES.poll(300, TimeUnit.MILLISECONDS));
     }
 
