@@ -52,7 +52,7 @@ public class RightsController {
         } else if (UserNames.wellFormed(user)) {
             try {
                 store.find(user).ifPresent(u -> {
-                    body.put("privileges", Roles.privileges(Access.activeRole(u, Instant.now().getEpochSecond())));
+                    body.put("privileges", Roles.privileges(Access.activeRoles(u, Instant.now().getEpochSecond())));
                     body.put("since", Math.max(u.createdAt(), u.sessionsValidAfter()));
                 });
             } catch (UserStore.Unavailable e) {

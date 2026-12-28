@@ -270,7 +270,7 @@ public class LoginController {
         // wrong one gets, count and pause included: otherwise signing up and then signing in would tell anyone
         // whether a name was free. It also never clears a count, or an account anyone can make for themselves
         // would keep their address from ever being paused.
-        boolean notLetIn = ok && row != null && Access.effectiveRole(row.role()) == null;
+        boolean notLetIn = ok && row != null && Access.effectiveRoles(row).isEmpty();
         if (!ok || notLetIn) {
             // The endpoint is public: log failed attempts so a brute-force can be noticed, but never
             // what was typed -- a password typed into the name field would land in the journal. Only
@@ -300,14 +300,14 @@ public class LoginController {
         }
 
         upgradeUserHash(row, password);
-        String role = Access.activeRole(row, now);
-        if (role == null) {
+        List<String> roles = Access.activeRoles(row, now);
+        if (roles.isEmpty()) {
             // Right password, but they were let in for a while that is over: no cookie.
             model.addAttribute("kind", "ended");
             return "notice";
         }
         String required = site.requiredFor(dest);
-        if (required != null && !Roles.has(Roles.privileges(role), required)) {
+        if (required != null && !Roles.has(Roles.privileges(roles), required)) {
             response.setStatus(403);
             noAccess(model, required, dest);
             return "notice";
@@ -399,13 +399,13 @@ public class LoginController {
         Map<String, Object> body = new LinkedHashMap<>();
         if (me == null) {
             body.put("user", null);
-            body.put("role", null);
+            body.put("roles", List.of());
             body.put("privileges", List.of());
             return ResponseEntity.status(401).header(HttpHeaders.CACHE_CONTROL, "no-store").body(body);
         }
         body.put("user", me.user());
         body.put("owner", me.owner());
-        body.put("role", me.role());
+        body.put("roles", me.roles());
         body.put("privileges", me.privileges());
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(body);
     }

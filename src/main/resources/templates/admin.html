@@ -254,7 +254,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .mark svg { width: 20px; height: 20px; }
   .mark.yes { color: var(--brand-ink); }
   .mark.no { color: color-mix(in srgb, var(--soft) 45%, transparent); }
-  /* While a role is being picked for someone, the other roles' columns fade, so its column reads on its own. */
+  /* While roles are being picked for someone, the other roles' columns fade, so theirs read on their own. */
   .privs .rh, .privs .mark { transition: opacity var(--state) ease; }
   .privs .dim { opacity: .25; }
   @media (prefers-reduced-motion: reduce) { .privs .rh, .privs .mark { transition: none; } }
@@ -308,7 +308,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .name { font-size: var(--f-body); font-weight: 600; overflow-wrap: anywhere; }
   .meta { display: contents; }
   /* Role, time left and wrong tries can outgrow the column: they wrap rather than run under the pencil. */
-  .role { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .role { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+  .held { display: inline-flex; align-items: center; gap: 10px; }   /* a role and its own time stay together */
   /* How long a role still counts: an hourglass and the time left; once over, a red "Ended". */
   .left { display: inline-flex; align-items: center; gap: 5px; color: var(--soft); font-size: var(--f-side); white-space: nowrap; }
   .left svg { width: 14px; height: 14px; flex: none; }
@@ -335,8 +336,6 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .seg label:has(input:checked) .on-date { color: var(--text); }
   .seg label:has(input:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
   .seg label:not(:has(input:checked)):active { background: var(--fill); transition-duration: var(--press); }
-  .span { padding-top: 14px; }
-  .span[hidden] { display: none; }
   .when { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: var(--f-side); white-space: nowrap; }
   .when svg { width: 14px; height: 14px; flex: none; }
   .acts { display: flex; gap: 8px; justify-self: end; }
@@ -353,7 +352,6 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     color: var(--rose-ink);
   }
   .tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: currentColor; }
-  .tag.none { color: var(--soft); }
 
   /* Edit panel: opens under its row, the role choices first, then the account's other actions. */
   .edit { padding: 0 var(--x) var(--x); }
@@ -393,19 +391,29 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .toast svg { width: 16px; height: 16px; flex: none; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 12px 0 8px; font-size: var(--f-note); font-weight: 600; line-height: 18px; color: var(--text); }
-  /* The roles to pick from: rows of one block set into the panel. */
-  .opt {
-    position: relative; display: grid; grid-template-columns: 20px 112px minmax(0, 1fr); align-items: center; column-gap: 12px;
-    min-height: 48px; padding: 0 14px;
-    background: var(--well); cursor: pointer;
-  }
+  /* The roles to pick from, any number of them: rows of one block set into the panel. A picked one says on its right
+     how long it is for, and a tap there changes it. */
+  .opt { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 8px 0 14px; background: var(--well); }
   .opt + .opt::before { content: ""; position: absolute; top: 0; left: 46px; right: 14px; height: 1px; background: color-mix(in srgb, var(--soft) 24%, transparent); }
   .opt:first-of-type { border-radius: var(--r-in) var(--r-in) 0 0; }
   .opt:last-of-type { border-radius: 0 0 var(--r-in) var(--r-in); }
-  .opt:active { background: color-mix(in srgb, var(--brand) 14%, var(--well)); }
-  .opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-ink); }
-  .opt .tag { justify-self: start; }
-  .opt .what { color: var(--soft); font-size: var(--f-side); }
+  .opt:first-of-type:last-of-type { border-radius: var(--r-in); }
+  .opt:has(> .pick:active) { background: color-mix(in srgb, var(--brand) 14%, var(--well)); }
+  .pick { flex: 1; min-width: 0; align-self: stretch; display: grid; grid-template-columns: 20px 112px minmax(0, 1fr); align-items: center; column-gap: 12px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-ink); }
+  .pick .tag { justify-self: start; }
+  .pick .what { color: var(--soft); font-size: var(--f-side); }
+  /* How long: the phone's own list of choices lies unseen over a capsule that says the one picked. */
+  .until { position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 10px 0 13px;
+    border-radius: var(--r-pill); background: var(--thumb); color: var(--text); font-size: var(--f-side); font-weight: 500; white-space: nowrap; }
+  .until[hidden], .opt > .left[hidden] { display: none; }
+  .until svg { width: 14px; height: 14px; flex: none; color: var(--soft); }
+  .until.ask-when { color: var(--wait); font-weight: 600; }
+  .until select { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); margin: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+  .until:has(select:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+  .until:active { background: color-mix(in srgb, var(--brand) 14%, var(--thumb)); }
+  .opt > .left { padding-right: 6px; }
   .edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
   .edit-bar .gap { flex: 1; }
 
@@ -451,9 +459,11 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     .waiting .cells .for { grid-column: 1 / -1; grid-row: 4; margin-top: 6px; }
     .waiting .cells .acts { grid-column: 1 / -1; grid-row: 5; justify-self: stretch; margin-top: 4px; }
     .waiting .acts .btn { flex: 1 1 auto; }
-    .opt { grid-template-columns: 20px minmax(0, 1fr); row-gap: 2px; padding: 10px 14px; }
-    .opt .tag { justify-self: start; }
-    .opt .what { grid-column: 2; }
+    /* The time sits on the name's own line and what the role reaches runs under both, so picking one moves nothing. */
+    .pick { grid-template-columns: 20px minmax(0, 1fr); grid-template-rows: 36px auto; align-content: start; padding: 4px 0 12px; }
+    .pick .what { grid-column: 2; }
+    .opt > .until, .opt > .left { position: absolute; top: 4px; right: 8px; }
+    .opt > .left { height: 36px; }
     .privs .thead { display: grid; }
     /* Three roles on a phone: slim columns and a tighter heading, so what a privilege allows keeps most of the row. */
     .privs .cols { grid-template-columns: 18px minmax(0, 1fr) repeat(var(--roles, 3), 54px); column-gap: 6px; padding-right: 8px; }
@@ -597,7 +607,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   <section>
     <h2>Accounts</h2>
     <div class="table">
-      <div class="cols thead" aria-hidden="true"><span>Account</span><span>Role</span><span>Last sign-in</span><span></span></div>
+      <div class="cols thead" aria-hidden="true"><span>Account</span><span>Roles</span><span>Last sign-in</span><span></span></div>
       <ul class="rows" id="users">
         <li class="row">
           <div class="cols cells">
@@ -673,6 +683,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   var DOOR = ['M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3', 'M14 16l4-4-4-4', 'M18 12H8'];
   var TRASH = ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12', 'M9 7V4h6v3'];
   var CHECK = ['M5 12.5l4.5 4.5L19 7.5'];
+  var DOWN = ['M7 10l5 5 5-5'];
   var PEN = ['M4 20h4L19 9l-4-4L4 16v4Z', 'M13.5 6.5l4 4'];
   var WARN = ['M12 4l9 16H3z', 'M12 10v4', 'M12 17v.1'];
   var LOCK = ['M7 11V8a5 5 0 0 1 10 0v3', 'M5 11h14v9H5z'];
@@ -732,36 +743,34 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     return Math.round(d / 86400) + 'd left';
   }
   // The time a role still counts, or "Ended" once it is over; nothing for a role given for good.
-  function endCell(u) {
-    if (!u.roleUntil) return null;
+  function endCell(held) {
+    if (!held.until) return null;
     var now = Math.floor(Date.now() / 1000);
     var t;
-    if (u.roleUntil <= now) {
+    if (held.until <= now) {
       t = el('span', 'left ended', 'ENDED');
-      t.title = 'Ended ' + when(u.roleUntil) + '. Edit to let them in again.';
+      t.title = 'Ended ' + when(held.until) + '. Edit to give it again.';
     } else {
-      var soon = u.roleUntil - now < 2 * 86400;
+      var soon = held.until - now < 2 * 86400;
       t = el('span', soon ? 'left soon' : 'left');
       t.appendChild(icon(HOURGLASS));
-      t.appendChild(document.createTextNode(leftText(u.roleUntil)));
-      t.title = (soon ? 'Ends soon: until ' : 'Until ') + when(u.roleUntil);
+      t.appendChild(document.createTextNode(leftText(held.until)));
+      t.title = (soon ? 'Ends soon: until ' : 'Until ') + when(held.until);
     }
     return t;
   }
-  // "For how long": a row of segments; 'keep' is offered when the account already has an end.
+  // "For how long", for someone waiting: a row of segments, each with the date it ends on.
   var segN = 0, waitDays = {};
-  function spanPicker(current, keepUntil, onPick) {
+  function spanPicker(current, onPick) {
     var fs = el('fieldset', 'for');
     fs.appendChild(el('legend', null, 'For how long'));
     var row = el('div', 'seg'), name = 'span-' + (++segN);
-    // Keeping the end it has comes first; every choice shows the date it ends on.
     var now = Math.floor(Date.now() / 1000);
-    var opts = keepUntil ? [{ days: 'keep', text: 'Keep', until: keepUntil }].concat(SPANS) : SPANS;
-    opts.forEach(function (o) {
+    SPANS.forEach(function (o) {
       var lab = el('label'), input = el('input');
       input.type = 'radio'; input.name = name; input.value = String(o.days); input.checked = o.days === current;
       input.addEventListener('change', function () { onPick(o.days); });
-      var until = o.until || (o.days ? now + o.days * 86400 : 0);
+      var until = o.days ? now + o.days * 86400 : 0;
       lab.appendChild(input); lab.appendChild(el('span', null, o.text));
       lab.appendChild(el('span', 'on-date', until ? dayMonth(until) : 'No end'));
       lab.title = until ? 'Until ' + when(until) : 'No end date';
@@ -770,13 +779,32 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     fs.appendChild(row);
     return fs;
   }
-  function roleBody(role, days) {
-    return days && days !== 'keep' ? { role: role, days: days } : { role: role };
+  // The same choice for one role in the edit panel: a capsule saying where it ends, over the phone's own list. An end
+  // still ahead can be kept as it is ('keep'); after one that has passed (days null) a new one has to be picked.
+  function untilPicker(role, days, keepUntil, onPick) {
+    var box = el('span', 'until'), face = el('span'), sel = el('select');
+    var now = Math.floor(Date.now() / 1000);
+    sel.setAttribute('aria-label', 'For how long: ' + role.toUpperCase());
+    function choice(value, text) { var o = el('option', null, text); o.value = String(value); sel.appendChild(o); return o; }
+    if (days === null) { var ask = choice('', 'How long?'); ask.disabled = true; ask.hidden = true; }
+    if (keepUntil) choice('keep', 'Keep, to ' + dayMonth(keepUntil));
+    SPANS.forEach(function (o) { choice(o.days, o.days ? o.text + ', to ' + dayMonth(now + o.days * 86400) : o.text); });
+    sel.value = days === null ? '' : String(days);
+    function show() {
+      box.classList.toggle('ask-when', days === null);
+      face.textContent = days === null ? 'How long?' : days === 'keep' ? 'To ' + dayMonth(keepUntil) : days ? 'To ' + dayMonth(now + days * 86400) : 'Always';
+    }
+    sel.addEventListener('change', function () { days = sel.value === 'keep' ? 'keep' : Number(sel.value); show(); onPick(days); });
+    show();
+    box.appendChild(face); box.appendChild(icon(DOWN)); box.appendChild(sel);
+    return box;
+  }
+  // What the server is told about one role; days 0 is for good.
+  function roleWish(role, days) {
+    return days === 'keep' ? { role: role, keep: true } : days ? { role: role, days: days } : { role: role };
   }
 
-  function tag(role) {
-    return role ? el('span', 'tag', role.toUpperCase()) : el('span', 'tag none', 'NO ROLE');
-  }
+  function tag(role) { return el('span', 'tag', role.toUpperCase()); }
   // A change done: one short line at the bottom for a moment (read out too).
   var toast = document.getElementById('toast'), toastTimer = null;
   function tell(text) {
@@ -817,7 +845,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   var slideIn = null;   // whose panel was just opened, so draw() slides it in
   function closePanel(then) {
     var box = list.querySelector('.edit');
-    slide(box, false, function () { openUser = null; showRole(null); if (then) then(); else draw(); });
+    slide(box, false, function () { openUser = null; showRoles([]); if (then) then(); else draw(); });
   }
 
   // A line the list's own refresh put up (no connection, accounts down) goes again once a refresh works.
@@ -859,8 +887,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     else if (res.body && res.body.error === 'csrf') say('Reload the page and try again.');
     else say('That didn’t save. Try again.');
   }
-  function setRole(name, body) {
-    return call('POST', '/api/users/' + encodeURIComponent(name) + '/role', body);
+  // The roles an account holds from now on: all of them, one left out is taken away.
+  function setRoles(name, wishes) {
+    return call('POST', '/api/users/' + encodeURIComponent(name) + '/roles', { roles: wishes });
   }
 
   var roles = [];
@@ -942,7 +971,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       b.disabled = true;
       call('DELETE', '/api/users/' + encodeURIComponent(u.username)).then(function (res) {
         if (res.status === 200 || res.status === 404) {
-          say(''); tell(u.username + (u.role ? ' removed' : ' declined'));
+          say(''); tell(u.username + (u.roles.length ? ' removed' : ' declined'));
           if (openUser === u.username) openUser = null;
           load();
         }
@@ -970,7 +999,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     }
     // The pick survives the list being redrawn (a refresh, a panel opening elsewhere).
     var days = waitDays[u.username] || 0;
-    c.appendChild(spanPicker(days, null, function (d) { days = d; waitDays[u.username] = d; }));
+    c.appendChild(spanPicker(days, function (d) { days = d; waitDays[u.username] = d; }));
     var acts = el('div', 'acts');
     roles.filter(function (r) { return r.assignable; }).forEach(function (r) {
       var ok = el('button', 'btn primary'); ok.type = 'button';
@@ -978,7 +1007,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       ok.title = (r.reaches || []).join(', ');
       ok.addEventListener('click', function () {
         ok.disabled = true;
-        setRole(u.username, roleBody(r.name, days)).then(function (res) {
+        setRoles(u.username, [roleWish(r.name, days)]).then(function (res) {
           if (res.status === 200) {
             say(''); tell(u.username + ' approved as ' + r.name.toUpperCase() + (days ? ' for ' + spanText(days) : ''));
             load();
@@ -996,53 +1025,55 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   function editPanel(u) {
     var box = el('div', 'edit');
     var fs = el('fieldset');
-    fs.appendChild(el('legend', null, 'Role'));
-    var choices = roles.filter(function (r) { return r.assignable; })
-      .map(function (r) { return { value: r.name, what: (r.reaches || []).join(', ') }; });
-    choices.push({ value: '', what: 'Nothing: back to waiting for approval' });
+    fs.appendChild(el('legend', null, 'Roles'));
+    var saveText = el('span', null, 'Save');
     var save = el('button', 'btn primary'); save.type = 'button'; save.disabled = true;
-    save.appendChild(el('span', null, 'Save'));
-    var picked = u.role || '';
+    save.appendChild(saveText);
     var now = Math.floor(Date.now() / 1000);
-    // An end still ahead can be kept as it is; an end that has passed has to be picked anew.
-    var keep = u.roleUntil && u.roleUntil > now ? u.roleUntil : null;
-    var firstDays = keep ? 'keep' : (u.roleUntil ? null : 0), days = firstDays;
-    function changed() { return picked !== (u.role || '') || (picked !== '' && days !== firstDays); }
-    function ready() { save.disabled = !changed() || (picked !== '' && days === null); showSpan(); }
-    // No role, nothing to time: the choice of time glides shut, and open again with a role.
-    var gone = picked === '';
-    function showSpan() {
-      if (gone === (picked === '')) return;
-      gone = !gone;
-      unpin(spanBox); spanBox.hidden = false;
-      if (gone) slide(spanBox, false, function () { spanBox.hidden = true; unpin(spanBox); }); else slide(spanBox, true);
+    // Each role with whether it is picked and for how long. One that has ended starts unpicked: it opens nothing.
+    var choices = roles.filter(function (r) { return r.assignable; }).map(function (r) {
+      var held = u.roles.filter(function (h) { return h.role === r.name; })[0];
+      var ended = !!held && !!held.until && held.until <= now;
+      var days = ended ? null : held && held.until ? 'keep' : 0;
+      return { role: r.name, what: (r.reaches || []).join(', '), held: held, ended: ended, had: !!held && !ended, on: !!held && !ended, first: days, days: days };
+    });
+    function picked() { return choices.filter(function (c) { return c.on; }); }
+    function ready() {
+      var changed = choices.some(function (c) { return c.on !== c.had || (c.on && c.days !== c.first); });
+      save.disabled = !changed || picked().some(function (c) { return c.days === null; });
+      saveText.textContent = picked().length ? 'Save' : 'Save with no role';
+      showRoles(picked().map(function (c) { return c.role; }));
     }
-    choices.forEach(function (ch) {
-      var lab = el('label', 'opt');
-      var input = el('input'); input.type = 'radio'; input.name = 'role-' + u.username; input.value = ch.value;
-      input.checked = ch.value === picked;
-      input.addEventListener('change', function () { picked = input.value; showRole(picked); ready(); });
-      lab.appendChild(input); lab.appendChild(tag(ch.value)); lab.appendChild(el('span', 'what', ch.what));
-      fs.appendChild(lab);
+    choices.forEach(function (c) {
+      var row = el('div', 'opt'), lab = el('label', 'pick'), input = el('input');
+      input.type = 'checkbox'; input.checked = c.on;
+      lab.appendChild(input); lab.appendChild(tag(c.role)); lab.appendChild(el('span', 'what', c.what));
+      row.appendChild(lab);
+      var until = untilPicker(c.role, c.days, c.held && !c.ended ? c.held.until : null, function (d) { c.days = d; ready(); });
+      var over = c.ended ? endCell(c.held) : null;
+      if (over) row.appendChild(over);
+      row.appendChild(until);
+      function show() { until.hidden = !c.on; if (over) over.hidden = c.on; }
+      input.addEventListener('change', function () { c.on = input.checked; show(); ready(); });
+      show();
+      fs.appendChild(row);
     });
     box.appendChild(fs);
-    showRole(picked);
-    var span = spanPicker(firstDays, keep, function (d) { days = d; ready(); });
-    var spanBox = el('div', 'span');
-    spanBox.appendChild(span);
-    spanBox.hidden = gone;
-    box.appendChild(spanBox);
+    ready();
 
     var bar = el('div', 'edit-bar');
     save.addEventListener('click', function () {
       save.disabled = true;
-      var send = days === 'keep' ? Math.max(1, Math.ceil((keep - Date.now() / 1000) / 86400)) : days;
-      setRole(u.username, roleBody(picked || null, picked ? send : 0)).then(function (res) {
+      var want = picked();
+      setRoles(u.username, want.map(function (c) { return roleWish(c.role, c.days); })).then(function (res) {
         if (res.status === 200) {
-          say(''); tell(picked ? u.username + ' is ' + picked.toUpperCase() + (days === 'keep' ? ' now' : days ? ' for ' + spanText(days) : ' for good')
-            : u.username + ' is back to waiting');
+          var names = want.map(function (c) { return c.role.toUpperCase(); }).join(', ').replace(/, ([^,]*)$/, ' and $1');
+          var days = want.length === 1 ? want[0].days : 'keep';
+          say(''); tell(!want.length ? u.username + ' is back to waiting'
+            : u.username + ' is ' + names + (days === 'keep' ? ' now' : days ? ' for ' + spanText(days) : ' for good'));
           closePanel(load);
-        } else { save.disabled = false; failed(res); }
+        } else if (res.status === 409) { say('Their roles changed meanwhile. Close and open this again.'); }
+        else { save.disabled = false; failed(res); }
       }).catch(function () { save.disabled = false; say(UNSAVED); });
     });
     var cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
@@ -1076,8 +1107,12 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     name.title = 'Signed up ' + when(u.createdAt);
     c.appendChild(name);
     var meta = el('span', 'meta');
-    var roleCell = el('span', 'role'); roleCell.appendChild(tag(u.role));
-    var end = endCell(u); if (end) roleCell.appendChild(end);
+    var roleCell = el('span', 'role');
+    u.roles.forEach(function (h) {
+      var held = el('span', 'held'), end = endCell(h);
+      held.appendChild(tag(h.role)); if (end) held.appendChild(end);
+      roleCell.appendChild(held);
+    });
     var tries = triesCell(u); if (tries) roleCell.appendChild(tries);
     meta.appendChild(roleCell);
     meta.appendChild(timeCell(u.lastSignIn, u.lastSignIn ? 'Last sign-in ' + when(u.lastSignIn) : 'Never signed in', SIGNIN));
@@ -1145,8 +1180,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   var data = null;
   function draw(folded) {
     if (!data || folding) return;
-    var waiting = data.users.filter(function (u) { return !u.role; });
-    var members = data.users.filter(function (u) { return u.role; });
+    var waiting = data.users.filter(function (u) { return !u.roles.length; });
+    var members = data.users.filter(function (u) { return u.roles.length; });
     if (openUser && !members.some(function (u) { return u.username === openUser; })) openUser = null;
     var wNames = waiting.map(function (u) { return u.username; }), mNames = members.map(function (u) { return u.username; });
 
@@ -1217,12 +1252,12 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   window.addEventListener('resize', pin);
   window.addEventListener('scroll', stuck, { passive: true });
   var YES = ['M5 12.5l4.5 4.5L19 7.5'], NO = ['M8 12h8'];
-  // The role picked in an open edit panel: its column in the privileges table stays, the others fade.
-  var shownRole = null;
-  function showRole(r) {
-    shownRole = r || null;
+  // The roles picked in an open edit panel: their columns in the privileges table stay, the others fade.
+  var shownRoles = [];
+  function showRoles(names) {
+    shownRoles = names;
     document.querySelectorAll('#privs-head [data-role], #privs [data-role]').forEach(function (e) {
-      e.classList.toggle('dim', !!shownRole && e.getAttribute('data-role') !== shownRole);
+      e.classList.toggle('dim', names.length > 0 && names.indexOf(e.getAttribute('data-role')) < 0);
     });
   }
   function drawPrivileges(privs) {
@@ -1264,7 +1299,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
       rows.appendChild(li);
     });
     privList.replaceChildren.apply(privList, items);
-    showRole(shownRole);
+    showRoles(shownRoles);
     var key = [];
     if (wide) { var k = el('span', 'wide'); k.appendChild(icon(WARN)); k.appendChild(document.createTextNode('Reaches the whole server')); key.push(k); }
     if (own) { var o = el('span'); o.appendChild(icon(LOCK)); o.appendChild(document.createTextNode('Owner only')); key.push(o); }
@@ -1401,7 +1436,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     if (!t) return;
     try {
       var d = JSON.parse(t);
-      if (!d || !Array.isArray(d.users)) return;
+      if (!d || !Array.isArray(d.users) || !d.users.every(function (u) { return Array.isArray(u.roles); })) return;
       roles = d.roles || [];
       data = d;
       draw();

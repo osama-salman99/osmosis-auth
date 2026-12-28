@@ -140,7 +140,7 @@ class SignupTest {
         assertTrue(r.getResponse().getHeaders("Set-Cookie").isEmpty(), "no cookie of any kind");
 
         UserStore.User u = store.find("alice.b").orElseThrow(); // kept lower-case
-        assertNull(u.role(), "no role until the owner gives one");
+        assertTrue(u.roles().isEmpty(), "no role until the owner gives one");
         assertNull(u.lastSignIn());
         assertEquals(u.createdAt(), u.sessionsValidAfter());
         // Argon2id; the full cost (m=65536,t=3,p=4) is checked by HashUpgradeTest against the real bean.

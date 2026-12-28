@@ -83,6 +83,6 @@ class OwnerOnlyCookieTest {
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
         mvc.perform(get("/api/me").cookie(v1("alice")))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().json("{\"user\":null,\"role\":null,\"privileges\":[]}"));
+                .andExpect(content().json("{\"user\":null,\"roles\":[],\"privileges\":[]}"));
     }
 }

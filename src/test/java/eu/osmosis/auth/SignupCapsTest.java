@@ -49,7 +49,7 @@ class SignupCapsTest {
                 .andExpect(content().string(Matchers.containsString("Too many people are waiting")));
         assertTrue(store.find("third").isEmpty());
         // Once the owner lets one in, there is room again.
-        store.setRole("first", "guest");
+        Accounts.give(store, "first", "guest");
         mvc.perform(SignupTest.signup(invites, "198.51.100.4", "third")).andExpect(status().isOk());
     }
 
@@ -57,10 +57,10 @@ class SignupCapsTest {
     void noMoreThanTheDaysCapFromAnywhere() throws Exception {
         mvc.perform(SignupTest.signup(invites, "198.51.100.5", "one")).andExpect(status().isOk());
         mvc.perform(SignupTest.signup(invites, "198.51.100.6", "two")).andExpect(status().isOk());
-        store.setRole("one", "guest");
-        store.setRole("two", "guest");
+        Accounts.give(store, "one", "guest");
+        Accounts.give(store, "two", "guest");
         mvc.perform(SignupTest.signup(invites, "198.51.100.7", "three")).andExpect(status().isOk());
-        store.setRole("three", "guest");
+        Accounts.give(store, "three", "guest");
         mvc.perform(SignupTest.signup(invites, "198.51.100.8", "four"))
                 .andExpect(status().isTooManyRequests());
         assertTrue(store.find("four").isEmpty());

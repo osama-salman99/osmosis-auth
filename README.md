@@ -5,7 +5,7 @@ a signed cookie, `osmosis_sso`, that every service under the same domain accepts
 that cookie with the auth-core library, which also sends a visitor here when they have none.
 
 There is one **owner**, set in the environment, who can reach everything. Anyone else can ask for an
-account; it opens nothing until the owner gives it a **role** on the admin dashboard.
+account; it opens nothing until the owner gives it one or more **roles** on the admin dashboard.
 
 ## What it does
 
@@ -35,13 +35,14 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
 - **The owner** lives in the environment (`ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`) and needs nothing
   else: with the database down, the owner still signs in and every service still lets them in. The
   owner can't be changed, signed out or removed from the dashboard.
-- **Everyone else** lives in PostgreSQL, in one table, `users` (name, password hash, role, when the
-  role ends if it was given for a while, when they signed up and last signed in, and a "signed out
-  everywhere" time). The service makes the table
+- **Everyone else** lives in PostgreSQL, in `users` (name, password hash, when they signed up and last
+  signed in, and a "signed out everywhere" time) and `user_roles` (each role someone holds, and when it ends if
+  it was given for a while). The service makes the tables
   itself, and starts and keeps working for the owner while the database is unreachable; other
   accounts then get "Accounts are down for a moment" (503).
 - **Roles** give **privileges**, written `<app>:<what>`; `*` is everything and `<app>:*` is anything
-  in that app.
+  in that app. Someone can hold several roles at once, each for good or until its own end, and may do whatever any
+  of them allows.
 
   The roles and the privileges they hand out live in two tables beside `users`: `privileges` (name,
   the app's name as people know it, what it lets someone do, whether it reaches the whole server or
@@ -54,12 +55,13 @@ account; it opens nothing until the owner gives it a **role** on the admin dashb
   |---|---|---|
   | `osmosis` | `*` | The owner only, always, whatever the tables say. It can never be given to anyone. |
   | `guest` | `notes:view` | An example: visitors may read the notes, nothing else. |
+  | `editor` | `notes:view`, `notes:edit` | An example: may change the notes too. |
 
 - **Which privilege a sign-in needs** comes from where it goes back to: `cart.<domain>/...` needs
   `cart:*`, `coder.<domain>` needs `coder:*`, and so on (the first part of the host name). The bare
   domain and the login page need only some role; the admin host needs `admin:*`, which only the
   owner has. An account with no role yet is answered exactly like a wrong password, so nobody can tell
-  which names exist; one whose role doesn't reach the place it asked for sees "No access to <app>" (403).
+  which names exist; one whose roles don't reach the place it asked for sees "No access to <app>" (403).
   Neither gets a cookie.
 
 ## Signing up
@@ -91,12 +93,12 @@ says to ask the owner for a link. With one it asks for a name and a password twi
 ## The admin dashboard
 
 `https://admin.<domain>/`, the owner only (anyone else signed in gets "No access to Admin", anyone
-signed out is sent to the login). It lists every account with its role, whether it is waiting, and
+signed out is sent to the login). It lists every account with its roles, whether it is waiting, and
 when it last signed in, and lets the owner:
 
-- give a role or take it away, for good or **for a while** (1 day, 1 week or 1 month); once the while is
-  over the account reaches nothing anywhere, signs in to "Your access has ended", and shows as ended
-  on the dashboard until the owner gives it a role again;
+- give any number of roles or take them away, each for good or **for a while** (1 day, 1 week or 1 month); once
+  the while is over that role opens nothing and shows as ended. An account with no other role left signs in to
+  "Your access has ended" until the owner gives it one again;
 - **sign out everywhere**: every cookie the account already has stops working;
 - remove the account;
 - **invite** someone: each tap makes a new link to `/signup` that works once, for a week, and opens the phone's
@@ -120,22 +122,23 @@ and a lost device still stays out, while the database is down; deleting the file
 `POST /api/owner/sign-out-others`, which answers with the page's new `csrf` token.
 
 Behind it is a small JSON API on the admin host:
-`GET /api/users`, `POST /api/users/<name>/role` with `{"role": "guest"}` (or `null` to take it
-away; add `"days": 7`, 1 to 366, to end it that many days from now), `POST /api/users/<name>/sign-out` and `DELETE /api/users/<name>`. A change is accepted only
+`GET /api/users`, `POST /api/users/<name>/roles` with every role the account holds from now on,
+`{"roles": [{"role": "guest", "days": 7}, {"role": "editor"}]}` (a role left out is taken away; `days`, 1 to 366,
+ends it that many days from now, `"keep": true` leaves the end it has), `POST /api/users/<name>/sign-out` and `DELETE /api/users/<name>`. A change is accepted only
 from the dashboard itself: the request's `Origin` must be the admin host and it must carry the
 page's `X-CSRF-Token`. The server refuses `osmosis` as a role and any change to the owner, whatever
 the request says.
 
 ## Who is signed in: `/api/me`
 
-`GET /api/me` answers with the visitor's own name, role and privileges, nothing about anyone else:
+`GET /api/me` answers with the visitor's own name, roles and privileges, nothing about anyone else:
 
 ```json
-{"user":"someone","owner":false,"role":"guest","privileges":["notes:view"]}
+{"user":"someone","owner":false,"roles":["guest"],"privileges":["notes:view"]}
 ```
 
 Signed out, expired, signed out everywhere or removed: 401 with
-`{"user":null,"role":null,"privileges":[]}`. The owner is answered without the database. The
+`{"user":null,"roles":[],"privileges":[]}`. The owner is answered without the database. The
 landing page at `https://<domain>` may read it from the browser (CORS, with credentials, GET only,
 for exactly that origin); no other origin and no other route gets CORS headers.
 

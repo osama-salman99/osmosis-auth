@@ -33,7 +33,7 @@ class MeTest {
     @TestBean(methodName = "eu.osmosis.auth.TestLogin#cheapPasswords")
     Passwords passwords;
 
-    static final String NOBODY = "{\"user\":null,\"role\":null,\"privileges\":[]}";
+    static final String NOBODY = "{\"user\":null,\"roles\":[],\"privileges\":[]}";
 
     @DynamicPropertySource
     static void login(DynamicPropertyRegistry r) {
@@ -69,19 +69,27 @@ class MeTest {
 
     @Test
     void theOwner() throws Exception {
-        assertEquals("{\"user\":\"tester\",\"owner\":true,\"role\":\"osmosis\",\"privileges\":[\"*\"]}",
+        assertEquals("{\"user\":\"tester\",\"owner\":true,\"roles\":[\"osmosis\"],\"privileges\":[\"*\"]}",
                 me(Accounts.owner(), 200));
     }
 
     @Test
     void aGuest() throws Exception {
-        assertEquals("{\"user\":\"guestie\",\"owner\":false,\"role\":\"guest\",\"privileges\":[\"notes:view\"]}",
+        assertEquals("{\"user\":\"guestie\",\"owner\":false,\"roles\":[\"guest\"],\"privileges\":[\"notes:view\"]}",
                 me(Accounts.user("guestie"), 200));
     }
 
     @Test
+    void someoneWithTwoRolesReachesWhatEitherDoes() throws Exception {
+        // In the order the roles are listed, whatever order they were given in, and each privilege once.
+        Accounts.give(store, "guestie", "editor", "guest");
+        assertEquals("{\"user\":\"guestie\",\"owner\":false,\"roles\":[\"guest\",\"editor\"],"
+                + "\"privileges\":[\"notes:view\",\"notes:edit\"]}", me(Accounts.user("guestie"), 200));
+    }
+
+    @Test
     void someoneWhoseRoleWasTakenAway() throws Exception {
-        assertEquals("{\"user\":\"waiter\",\"owner\":false,\"role\":null,\"privileges\":[]}",
+        assertEquals("{\"user\":\"waiter\",\"owner\":false,\"roles\":[],\"privileges\":[]}",
                 me(Accounts.user("waiter"), 200));
     }
 

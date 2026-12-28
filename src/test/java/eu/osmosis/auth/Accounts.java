@@ -2,6 +2,8 @@ package eu.osmosis.auth;
 
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
+import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -48,7 +50,24 @@ final class Accounts {
 
     private static void addWithHash(UserStore store, String name, String hash, String role) {
         if (!store.create(name, hash, now() - 10)) throw new AssertionError("account already there: " + name);
-        if (role != null) store.setRole(name, role);
+        if (role != null) give(store, name, role);
+    }
+
+    /** Exactly these roles from now on, each for good; none takes them all away. */
+    static void give(UserStore store, String name, String... roles) {
+        hold(store, name, Stream.of(roles).map(r -> new UserStore.Held(r, null)).toArray(UserStore.Held[]::new));
+    }
+
+    /** Exactly these roles from now on, each with its own end. */
+    static void hold(UserStore store, String name, UserStore.Held... roles) {
+        if (store.changeRoles(name, held -> List.of(roles)) != UserStore.Change.DONE) {
+            throw new AssertionError("roles not changed: " + name);
+        }
+    }
+
+    /** The names of the roles an account holds, as stored. */
+    static List<String> roles(UserStore store, String name) {
+        return store.find(name).orElseThrow().roles().stream().map(UserStore.Held::role).sorted().toList();
     }
 
     /** The osmosis_sso value a response sets, or null when it sets none. */

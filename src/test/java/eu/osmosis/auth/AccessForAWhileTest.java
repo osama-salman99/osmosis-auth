@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.hamcrest.Matchers;
@@ -24,6 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
@@ -63,59 +65,103 @@ class AccessForAWhileTest {
         token = m.group(1);
     }
 
-    MockHttpServletRequestBuilder setRole(String json) {
-        return AdminDashboardTest.onAdmin(post("/api/users/visitor/role")).cookie(owner)
+    MockHttpServletRequestBuilder setRoles(String json) {
+        return AdminDashboardTest.onAdmin(post("/api/users/visitor/roles")).cookie(owner)
                 .header("Origin", AdminDashboardTest.ADMIN_ORIGIN).header(AdminController.CSRF_HEADER, token)
-                .contentType(MediaType.APPLICATION_JSON).content(json);
+                .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":" + json + "}");
+    }
+
+    /** When a role the visitor holds ends, or null for good. */
+    Long until(String role) {
+        return store.find("visitor").orElseThrow().roles().stream()
+                .filter(h -> h.role().equals(role)).findFirst().orElseThrow().until();
+    }
+
+    static UserStore.Held ends(String role, long inSeconds) {
+        return new UserStore.Held(role, Accounts.now() + inSeconds);
     }
 
     @Test
     void aWeekEndsAWeekFromNow() throws Exception {
-        mvc.perform(setRole("{\"role\":\"guest\",\"days\":7}")).andExpect(status().isOk());
-        UserStore.User u = store.find("visitor").orElseThrow();
-        assertEquals("guest", u.role());
-        long left = u.roleUntil() - Accounts.now();
+        mvc.perform(setRoles("[{\"role\":\"guest\",\"days\":7}]")).andExpect(status().isOk());
+        long left = until("guest") - Accounts.now();
         assertTrue(left > 7 * 86_400 - 60 && left <= 7 * 86_400, "about a week: " + left);
         mvc.perform(AdminDashboardTest.onAdmin(get("/api/users")).cookie(owner))
-                .andExpect(jsonPath("$.users[0].roleUntil").value(u.roleUntil()));
+                .andExpect(jsonPath("$.users[0].roles[0].role").value("guest"))
+                .andExpect(jsonPath("$.users[0].roles[0].until").value(until("guest")));
     }
 
     @Test
-    void noDaysIsForGoodAndTakingTheRoleAwayClearsTheEnd() throws Exception {
-        mvc.perform(setRole("{\"role\":\"guest\",\"days\":1}")).andExpect(status().isOk());
-        mvc.perform(setRole("{\"role\":\"guest\"}")).andExpect(status().isOk());
-        assertNull(store.find("visitor").orElseThrow().roleUntil());
-        mvc.perform(setRole("{\"role\":null,\"days\":3}")).andExpect(status().isOk());
-        UserStore.User u = store.find("visitor").orElseThrow();
-        assertNull(u.role());
-        assertNull(u.roleUntil());
+    void eachRoleHasItsOwnEnd() throws Exception {
+        mvc.perform(setRoles("[{\"role\":\"guest\",\"days\":1},{\"role\":\"editor\"}]")).andExpect(status().isOk());
+        assertTrue(until("guest") > Accounts.now());
+        assertNull(until("editor"));
+    }
+
+    @Test
+    void aRoleKeptKeepsItsEndToTheSecond() throws Exception {
+        Accounts.hold(store, "visitor", ends("guest", 5000));
+        Long before = until("guest");
+        mvc.perform(setRoles("[{\"role\":\"guest\",\"keep\":true},{\"role\":\"editor\",\"days\":30}]")).andExpect(status().isOk());
+        assertEquals(before, until("guest"));
+        assertTrue(until("editor") > Accounts.now() + 29 * 86_400L);
+    }
+
+    @Test
+    void aRoleToKeepThatIsGoneRefusesTheWholeChange() throws Exception {
+        Accounts.hold(store, "visitor", ends("guest", 5000));
+        Long before = until("guest");
+        mvc.perform(setRoles("[{\"role\":\"guest\"},{\"role\":\"editor\",\"keep\":true}]"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("changed"));
+        assertEquals(List.of("guest"), Accounts.roles(store, "visitor"));
+        assertEquals(before, until("guest"));
+    }
+
+    @Test
+    void noDaysIsForGood() throws Exception {
+        mvc.perform(setRoles("[{\"role\":\"guest\",\"days\":1}]")).andExpect(status().isOk());
+        mvc.perform(setRoles("[{\"role\":\"guest\"}]")).andExpect(status().isOk());
+        assertNull(until("guest"));
     }
 
     @Test
     void daysOutsideOneToAYearAreRefused() throws Exception {
-        for (String d : new String[] {"0", "-1", "367", "\"7\"", "1.5", "[7]"}) {
-            mvc.perform(setRole("{\"role\":\"guest\",\"days\":" + d + "}")).andExpect(status().isBadRequest());
+        for (String d : new String[] {"0", "-1", "367", "4294967297", "\"7\"", "1.5", "[7]"}) {
+            mvc.perform(setRoles("[{\"role\":\"guest\",\"days\":" + d + "}]")).andExpect(status().isBadRequest());
         }
-        assertNull(store.find("visitor").orElseThrow().role());
+        assertEquals(List.of(), Accounts.roles(store, "visitor"));
     }
 
     @Test
     void anEndedRoleReachesNothing() throws Exception {
         Cookie c = Accounts.user("visitor");
-        store.setRole("visitor", "guest", Accounts.now() + 3600);
-        mvc.perform(get("/api/me").cookie(c)).andExpect(jsonPath("$.role").value("guest"));
-        store.setRole("visitor", "guest", Accounts.now() - 1);
+        Accounts.hold(store, "visitor", ends("guest", 3600));
+        mvc.perform(get("/api/me").cookie(c)).andExpect(jsonPath("$.roles[0]").value("guest"));
+        Accounts.hold(store, "visitor", ends("guest", -1));
         mvc.perform(get("/api/me").cookie(c))
-                .andExpect(jsonPath("$.role").doesNotExist())
+                .andExpect(jsonPath("$.roles").isEmpty())
                 .andExpect(jsonPath("$.privileges").isEmpty());
     }
 
     @Test
-    void anEndedRoleSignsInToAccessEndedWithNoCookie() throws Exception {
-        store.setRole("visitor", "guest", Accounts.now() - 1);
-        MvcResult r = mvc.perform(post("/login").header("CF-Connecting-IP", "192.0.2.40")
-                        .param("username", "visitor").param("password", PW)
-                        .param("next", "https://notes.example.test/"))
+    void whenOneRoleEndsTheOthersStillCount() throws Exception {
+        Accounts.hold(store, "visitor", ends("editor", -1), new UserStore.Held("guest", null));
+        mvc.perform(get("/api/me").cookie(Accounts.user("visitor")))
+                .andExpect(jsonPath("$.roles").value(Matchers.contains("guest")))
+                .andExpect(jsonPath("$.privileges").value(Matchers.contains("notes:view")));
+        assertTrue(Accounts.ssoSet(signIn("192.0.2.42").andExpect(status().is3xxRedirection()).andReturn()) != null);
+    }
+
+    ResultActions signIn(String from) throws Exception {
+        return mvc.perform(post("/login").header("CF-Connecting-IP", from)
+                .param("username", "visitor").param("password", PW)
+                .param("next", "https://notes.example.test/"));
+    }
+
+    @Test
+    void onlyEndedRolesSignInToAccessEndedWithNoCookie() throws Exception {
+        Accounts.hold(store, "visitor", ends("guest", -1), ends("editor", -100));
+        MvcResult r = signIn("192.0.2.40")
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.containsString("Your access has ended")))
                 .andReturn();
@@ -124,18 +170,7 @@ class AccessForAWhileTest {
 
     @Test
     void anEndStillAheadSignsIn() throws Exception {
-        store.setRole("visitor", "guest", Accounts.now() + 3600);
-        MvcResult r = mvc.perform(post("/login").header("CF-Connecting-IP", "192.0.2.41")
-                        .param("username", "visitor").param("password", PW)
-                        .param("next", "https://notes.example.test/"))
-                .andExpect(status().is3xxRedirection()).andReturn();
-        assertTrue(Accounts.ssoSet(r) != null);
-    }
-
-    @Test
-    void anAddedColumnOnAnOldTableIsHarmless() {
-        // The column arrives by ALTER ... IF NOT EXISTS; running it again (every start) changes nothing.
-        store.setRole("visitor", "guest");
-        assertNull(store.find("visitor").orElseThrow().roleUntil());
+        Accounts.hold(store, "visitor", ends("guest", 3600));
+        assertTrue(Accounts.ssoSet(signIn("192.0.2.41").andExpect(status().is3xxRedirection()).andReturn()) != null);
     }
 }

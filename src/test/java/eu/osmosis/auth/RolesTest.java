@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -24,9 +25,9 @@ class RolesTest {
     void theRolesAsWrittenDown() {
         assertEquals(List.of("*"), Roles.privileges("osmosis"));
         assertEquals(List.of("notes:view"), Roles.privileges("guest"));
-        assertEquals(List.of(), Roles.privileges(null));
+        assertEquals(List.of("notes:view", "notes:edit"), Roles.privileges("editor"));
         assertEquals(List.of(), Roles.privileges("superuser"));
-        assertEquals(List.of("osmosis", "guest"), List.copyOf(Roles.all().keySet()));
+        assertEquals(List.of("osmosis", "guest", "editor"), List.copyOf(Roles.all().keySet()));
     }
 
     @Test
@@ -96,10 +97,23 @@ class RolesTest {
 
     @Test
     void theOwnersRoleNeverCountsForAnyoneElse() {
-        assertNull(Access.effectiveRole(null));
-        assertNull(Access.effectiveRole("osmosis"));
-        assertNull(Access.effectiveRole("superuser"));
-        assertEquals("guest", Access.effectiveRole("guest"));
+        assertEquals(List.of(), effective());
+        assertEquals(List.of(), effective("osmosis"));
+        assertEquals(List.of(), effective("superuser"));
+        assertEquals(List.of("guest", "editor"), effective("editor", "osmosis", "guest", "superuser"));
+    }
+
+    private static List<String> effective(String... held) {
+        List<UserStore.Held> roles = Stream.of(held).map(r -> new UserStore.Held(r, null)).toList();
+        return Access.effectiveRoles(new UserStore.User("someone", "", roles, 0, null, 0, null))
+                .stream().map(UserStore.Held::role).toList();
+    }
+
+    @Test
+    void severalRolesReachWhatAnyOfThemDoesEachOnce() {
+        assertEquals(List.of("notes:view", "notes:edit"), Roles.privileges(List.of("guest", "editor")));
+        assertEquals(List.of("notes:view"), Roles.privileges(List.of("superuser", "guest")));
+        assertEquals(List.of(), Roles.privileges(List.of()));
     }
 
     @Test

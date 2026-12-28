@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  * never change what one reaches: the tables are edited by hand (SQL), and read again every minute.
  *
  * <p>A new database starts with a small made-up set ({@link #STARTER_PRIVILEGES}, {@link #STARTER_ROLES}):
- * the server's own apps and one example. The owner's role is not a row: it always reaches everything.
+ * the server's own apps and an example. The owner's role is not a row: it always reaches everything.
  */
 @Component
 public class Catalog {
@@ -54,8 +54,12 @@ public class Catalog {
             new Privileges.Privilege("coder:use", "Coder", "Open the workspace", true, false),
             new Privileges.Privilege("admin:users", "Admin", "Approve and manage accounts", false, true));
 
-    /** A made-up example role: visitors may read the notes, nothing else. */
-    static final Map<String, List<String>> STARTER_ROLES = Map.of("guest", List.of("notes:view"));
+    /** Made-up example roles, in the order they are listed: guests may read the notes, editors change them too. */
+    static final Map<String, List<String>> STARTER_ROLES = new LinkedHashMap<>();
+    static {
+        STARTER_ROLES.put("guest", List.of("notes:view"));
+        STARTER_ROLES.put("editor", List.of("notes:view", "notes:edit"));
+    }
 
     private final JdbcClient jdbc;
 

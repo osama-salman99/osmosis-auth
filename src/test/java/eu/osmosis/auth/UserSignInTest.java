@@ -138,7 +138,7 @@ class UserSignInTest {
 
     @Test
     void theOwnersRoleStoredOnARowCountsForNothing() throws Exception {
-        store.setRole("waiter", Roles.OWNER);
+        Accounts.give(store, "waiter", Roles.OWNER);
         MvcResult r = signIn("192.0.2.6", "waiter", PW, "https://coder.example.test/")
                 .andExpect(redirectedUrl("/?error=1&next=https%3A%2F%2Fcoder.example.test%2F"))
                 .andReturn();

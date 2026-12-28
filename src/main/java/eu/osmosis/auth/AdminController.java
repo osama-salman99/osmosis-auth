@@ -6,11 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
@@ -207,12 +209,12 @@ public class AdminController {
                 if (isOwner(u.username())) continue;
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("username", u.username());
-                m.put("role", Access.effectiveRole(u.role()));
-                m.put("roleUntil", Access.effectiveRole(u.role()) == null ? null : u.roleUntil());
+                List<UserStore.Held> held = Access.effectiveRoles(u);
+                m.put("roles", held);
                 m.put("createdAt", u.createdAt());
                 m.put("lastSignIn", u.lastSignIn());
                 // What the person was shown when they asked: the owner lets in whoever can tell them this code.
-                if (Access.effectiveRole(u.role()) == null) m.put("code", u.signupCode());
+                if (held.isEmpty()) m.put("code", u.signupCode());
                 putTries(m, AccountThrottle.key(false, u.username()));
                 users.add(m);
             }
@@ -244,7 +246,6 @@ public class AdminController {
         Map<String, Object> body = new LinkedHashMap<>();
         Map<String, Object> ownerBody = new LinkedHashMap<>();
         ownerBody.put("username", owner);
-        ownerBody.put("role", Roles.OWNER);
         putTries(ownerBody, AccountThrottle.key(true, owner));
         body.put("owner", ownerBody);
         body.put("users", users);
@@ -272,33 +273,54 @@ public class AdminController {
         }
     }
 
-    @PostMapping(value = "/api/users/{name}/role", produces = MediaType.APPLICATION_JSON_VALUE)
+    /**
+     * The roles an account holds from now on, all of them: {@code {"roles": [{"role": "guest", "days": 7}]}}. A role
+     * left out is taken away. Each is for good, for {@code days} from now, or ({@code "keep": true}) until the end
+     * it already has; a role to keep that is no longer held refuses the whole change (409).
+     */
+    @PostMapping(value = "/api/users/{name}/roles", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<?> setRole(@PathVariable String name,
-                                     @RequestBody(required = false) Map<String, Object> body,
-                                     @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
-                                     HttpServletRequest request) {
+    public ResponseEntity<?> setRoles(@PathVariable String name,
+                                      @RequestBody(required = false) Map<String, Object> body,
+                                      @CookieValue(name = SsoCookie.NAME, required = false) String cookie,
+                                      HttpServletRequest request) {
         ResponseEntity<?> refused = changeAllowed(cookie, request, name);
         if (refused != null) return refused;
-        Object r = body == null ? null : body.get("role");
-        if (r != null && !(r instanceof String)) return json(400, Map.of("error", "unknown role"));
-        String role = r == null || ((String) r).isEmpty() ? null : (String) r;
-        if (Roles.OWNER.equals(role)) return json(400, Map.of("error", "only the owner holds osmosis"));
-        if (role != null && !Roles.exists(role)) return json(400, Map.of("error", "unknown role"));
-        // For a while: {"days": 7} ends the role a week from now; no days (or null) is for good.
-        Object d = body == null ? null : body.get("days");
-        Long until = null;
-        if (d != null) {
-            if (!(d instanceof Integer days) || days < 1 || days > MAX_DAYS) return json(400, Map.of("error", "days"));
-            until = Instant.now().getEpochSecond() + days * 86_400L;
+        if (body == null || !(body.get("roles") instanceof List<?> asked)) return json(400, Map.of("error", "roles"));
+        long now = Instant.now().getEpochSecond();
+        Map<String, Long> until = new LinkedHashMap<>();   // null: for good
+        Set<String> keep = new HashSet<>();
+        for (Object o : asked) {
+            if (!(o instanceof Map<?, ?> r) || !(r.get("role") instanceof String role)) {
+                return json(400, Map.of("error", "unknown role"));
+            }
+            if (Roles.OWNER.equals(role)) return json(400, Map.of("error", "only the owner holds osmosis"));
+            if (!Roles.exists(role)) return json(400, Map.of("error", "unknown role"));
+            if (until.containsKey(role)) return json(400, Map.of("error", "same role twice"));
+            Object d = r.get("days"), k = r.get("keep");
+            if (k != null && !(k instanceof Boolean) || Boolean.TRUE.equals(k) && d != null) {
+                return json(400, Map.of("error", "keep"));
+            }
+            if (d != null && (!(d instanceof Integer n) || n < 1 || n > MAX_DAYS)) return json(400, Map.of("error", "days"));
+            until.put(role, d == null ? null : now + (Integer) d * 86_400L);
+            if (Boolean.TRUE.equals(k)) keep.add(role);
         }
+        UserStore.Change change;
         try {
-            if (!store.setRole(name, role, until)) return json(404, Map.of("error", "no such user"));
+            change = store.changeRoles(name, held -> {
+                List<UserStore.Held> wanted = new ArrayList<>();
+                until.forEach((role, end) -> {
+                    if (keep.contains(role)) held.stream().filter(h -> h.role().equals(role)).forEach(wanted::add);
+                    else wanted.add(new UserStore.Held(role, end));
+                });
+                return wanted.size() == until.size() ? wanted : null;
+            });
         } catch (UserStore.Unavailable e) {
             return json(503, Map.of("error", "unavailable"));
         }
-        log.info("Owner changed an account's role to {}{}", role == null ? "none" : role,
-                role != null && until != null ? " for " + d + " days" : "");
+        if (change == UserStore.Change.NO_SUCH_USER) return json(404, Map.of("error", "no such user"));
+        if (change == UserStore.Change.REFUSED) return json(409, Map.of("error", "changed"));
+        log.info("Owner changed an account's roles to {}", until.isEmpty() ? "none" : String.join(", ", until.keySet()));
         return json(200, Map.of("ok", true));
     }
 

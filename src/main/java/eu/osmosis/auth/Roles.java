@@ -3,8 +3,10 @@ package eu.osmosis.auth;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,6 +69,13 @@ final class Roles {
     /** What a role reaches; nothing for no role or one that is no longer written down. */
     static List<String> privileges(String role) {
         return role == null ? List.of() : privileges.getOrDefault(role, List.of());
+    }
+
+    /** What these roles reach together, each privilege once. */
+    static List<String> privileges(Collection<String> roles) {
+        Set<String> all = new LinkedHashSet<>();
+        for (String r : roles) all.addAll(privileges(r));
+        return List.copyOf(all);
     }
 
     /** Every role with what it reaches, the owner's first. */

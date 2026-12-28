@@ -57,7 +57,7 @@ class RightsTest {
     void signingOutEverywhereMovesTheMomentAndLosingTheRoleEmptiesIt() throws Exception {
         long now = Accounts.now();
         store.signOutEverywhere("guestie", now);
-        store.setRole("guestie", null);
+        Accounts.give(store, "guestie");
         assertEquals("{\"user\":\"guestie\",\"owner\":false,\"privileges\":[],\"since\":" + now + "}", rights("guestie"));
     }
 

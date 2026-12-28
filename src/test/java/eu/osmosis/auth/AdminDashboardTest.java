@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,8 +16,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,9 +90,15 @@ class AdminDashboardTest {
         return onAdmin(b).cookie(c).header("Origin", ADMIN_ORIGIN).header(AdminController.CSRF_HEADER, token);
     }
 
-    MockHttpServletRequestBuilder setRole(String name, String roleJson, Cookie c, String token) {
-        return change(post("/api/users/" + name + "/role"), c, token)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"role\":" + roleJson + "}");
+    /** {@code roles}: the names, each given for good. */
+    MockHttpServletRequestBuilder setRoles(String name, Cookie c, String token, String... roles) {
+        return setRolesJson(name, c, token, Stream.of(roles).map(r -> "{\"role\":\"" + r + "\"}")
+                .collect(Collectors.joining(",", "[", "]")));
+    }
+
+    MockHttpServletRequestBuilder setRolesJson(String name, Cookie c, String token, String rolesJson) {
+        return change(post("/api/users/" + name + "/roles"), c, token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":" + rolesJson + "}");
     }
 
     @Test
@@ -157,7 +165,7 @@ class AdminDashboardTest {
         mvc.perform(onAdmin(get("/api/users")).cookie(owner))
                 .andExpect(jsonPath("$.users[?(@.username=='asker')].code").value("048213"))
                 .andExpect(jsonPath("$.users[?(@.username=='guestie')].code").isEmpty());
-        store.setRole("asker", "guest");
+        Accounts.give(store, "asker", "guest");
         mvc.perform(onAdmin(get("/api/users")).cookie(owner))
                 .andExpect(jsonPath("$.users[?(@.username=='asker')].code").isEmpty());
         store.delete("asker");
@@ -199,15 +207,14 @@ class AdminDashboardTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.owner.username").value(TestLogin.USERNAME))
-                .andExpect(jsonPath("$.owner.role").value("osmosis"))
                 .andExpect(jsonPath("$.users.length()").value(2))
-                .andExpect(jsonPath("$.users[?(@.username=='guestie')].role").value("guest"))
+                .andExpect(jsonPath("$.users[?(@.username=='guestie')].roles[*].role").value("guest"))
                 .andExpect(jsonPath("$.roles[?(@.name=='osmosis')].assignable").value(false))
                 .andExpect(jsonPath("$.roles[?(@.name=='guest')].assignable").value(true))
                 .andExpect(jsonPath("$.privileges.length()").value(Privileges.all().size()))
                 .andExpect(jsonPath("$.privileges[?(@.name=='notes:view')].app").value("Notes"))
                 .andExpect(jsonPath("$.privileges[?(@.name=='notes:view')].roles[*]")
-                        .value(Matchers.contains("osmosis", "guest")))
+                        .value(Matchers.contains("osmosis", "guest", "editor")))
                 .andExpect(jsonPath("$.privileges[?(@.name=='health:edit')].roles[*]").value(Matchers.contains("osmosis")))
                 .andExpect(jsonPath("$.privileges[?(@.name=='health:edit')].ownerOnly").value(true))
                 .andExpect(jsonPath("$.privileges[?(@.name=='health:deploy')]").isEmpty())
@@ -222,14 +229,20 @@ class AdminDashboardTest {
     }
 
     @Test
-    void theOwnerGivesAndTakesTheGuestRole() throws Exception {
+    void theOwnerGivesSeveralRolesAndTakesThemAway() throws Exception {
         String token = tokenFor(owner);
-        mvc.perform(setRole("waiter", "\"guest\"", owner, token)).andExpect(status().isOk());
-        assertEquals("guest", store.find("waiter").orElseThrow().role());
-        mvc.perform(setRole("waiter", "null", owner, token)).andExpect(status().isOk());
-        assertNull(store.find("waiter").orElseThrow().role());
-        mvc.perform(setRole("waiter", "\"\"", owner, token)).andExpect(status().isOk());
-        assertNull(store.find("waiter").orElseThrow().role());
+        mvc.perform(setRoles("waiter", owner, token, "guest")).andExpect(status().isOk());
+        assertEquals(List.of("guest"), Accounts.roles(store, "waiter"));
+        mvc.perform(setRoles("waiter", owner, token, "editor", "guest")).andExpect(status().isOk());
+        assertEquals(List.of("editor", "guest"), Accounts.roles(store, "waiter"));
+        mvc.perform(onAdmin(get("/api/users")).cookie(owner))
+                .andExpect(jsonPath("$.users[?(@.username=='waiter')].roles[*].role").value(Matchers.contains("guest", "editor")))
+                .andExpect(jsonPath("$.users[?(@.username=='guestie')].roles[*].role").value(Matchers.contains("guest")));
+        // One left out is taken away, and the other stays.
+        mvc.perform(setRoles("waiter", owner, token, "editor")).andExpect(status().isOk());
+        assertEquals(List.of("editor"), Accounts.roles(store, "waiter"));
+        mvc.perform(setRoles("waiter", owner, token)).andExpect(status().isOk());
+        assertEquals(List.of(), Accounts.roles(store, "waiter"));
     }
 
     @Test
@@ -239,15 +252,15 @@ class AdminDashboardTest {
         String stale = tokenFor(owner);
         Cookie again = new Cookie(SsoCookie.NAME,
                 SsoCookie.mint(TestLogin.SSO_KEY, TestLogin.USERNAME, Accounts.now() + SsoCookie.MAX_AGE_SECONDS - 60));
-        mvc.perform(setRole("waiter", "\"guest\"", again, stale))
+        mvc.perform(setRoles("waiter", again, stale, "guest"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("csrf"));
         String body = mvc.perform(onAdmin(get("/api/users")).cookie(again)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         Matcher m = Pattern.compile("\"csrf\":\"([0-9a-f]{64})\"").matcher(body);
         assertTrue(m.find(), "the list carries the token for the cookie it was asked with");
         assertEquals(tokenFor(again), m.group(1));
-        mvc.perform(setRole("waiter", "\"guest\"", again, m.group(1))).andExpect(status().isOk());
-        assertEquals("guest", store.find("waiter").orElseThrow().role());
+        mvc.perform(setRoles("waiter", again, m.group(1), "guest")).andExpect(status().isOk());
+        assertEquals(List.of("guest"), Accounts.roles(store, "waiter"));
     }
 
     @Test
@@ -255,27 +268,27 @@ class AdminDashboardTest {
         String token = tokenFor(owner);
         MockHttpServletRequestBuilder[] attempts = {
                 // No Origin.
-                onAdmin(post("/api/users/waiter/role")).cookie(owner).header(AdminController.CSRF_HEADER, token)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"guest\"}"),
+                onAdmin(post("/api/users/waiter/roles")).cookie(owner).header(AdminController.CSRF_HEADER, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[{\"role\":\"guest\"}]}"),
                 // Another site.
-                onAdmin(post("/api/users/waiter/role")).cookie(owner).header(AdminController.CSRF_HEADER, token)
+                onAdmin(post("/api/users/waiter/roles")).cookie(owner).header(AdminController.CSRF_HEADER, token)
                         .header("Origin", "https://evil.example")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"guest\"}"),
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[{\"role\":\"guest\"}]}"),
                 // A sibling of ours, even the login page.
-                onAdmin(post("/api/users/waiter/role")).cookie(owner).header(AdminController.CSRF_HEADER, token)
+                onAdmin(post("/api/users/waiter/roles")).cookie(owner).header(AdminController.CSRF_HEADER, token)
                         .header("Origin", "https://auth.example.test")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"guest\"}"),
-                onAdmin(post("/api/users/waiter/role")).cookie(owner).header(AdminController.CSRF_HEADER, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[{\"role\":\"guest\"}]}"),
+                onAdmin(post("/api/users/waiter/roles")).cookie(owner).header(AdminController.CSRF_HEADER, token)
                         .header("Origin", "https://admin.example.test.evil.example")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"guest\"}"),
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[{\"role\":\"guest\"}]}"),
                 // The right origin, no token.
-                onAdmin(post("/api/users/waiter/role")).cookie(owner).header("Origin", ADMIN_ORIGIN)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"guest\"}"),
+                onAdmin(post("/api/users/waiter/roles")).cookie(owner).header("Origin", ADMIN_ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[{\"role\":\"guest\"}]}"),
                 // The right origin, a wrong token.
-                setRole("waiter", "\"guest\"", owner, "0".repeat(64)),
+                setRoles("waiter", owner, "0".repeat(64), "guest"),
                 // A token taken from another of the owner's cookies.
-                setRole("waiter", "\"guest\"", owner, tokenFor(new Cookie(SsoCookie.NAME,
-                        SsoCookie.mint(TestLogin.SSO_KEY, TestLogin.USERNAME, Accounts.now() + 60)))),
+                setRoles("waiter", owner, tokenFor(new Cookie(SsoCookie.NAME,
+                        SsoCookie.mint(TestLogin.SSO_KEY, TestLogin.USERNAME, Accounts.now() + 60))), "guest"),
                 change(post("/api/users/waiter/sign-out"), owner, "nope"),
                 change(delete("/api/users/waiter"), owner, "nope"),
                 onAdmin(delete("/api/users/waiter")).cookie(owner).header(AdminController.CSRF_HEADER, token),
@@ -284,28 +297,45 @@ class AdminDashboardTest {
             mvc.perform(a).andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("csrf"));
         }
         UserStore.User u = store.find("waiter").orElseThrow();
-        assertNull(u.role());
+        assertEquals(List.of(), u.roles());
         assertEquals(u.createdAt(), u.sessionsValidAfter(), "not signed out");
     }
 
     @Test
     void nobodyCanBeGivenTheOwnersRoleOrAnInventedOne() throws Exception {
         String token = tokenFor(owner);
-        mvc.perform(setRole("waiter", "\"osmosis\"", owner, token))
+        mvc.perform(setRoles("waiter", owner, token, "osmosis"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("only the owner holds osmosis"));
-        mvc.perform(setRole("waiter", "\"superuser\"", owner, token)).andExpect(status().isBadRequest());
-        mvc.perform(setRole("waiter", "[\"guest\"]", owner, token)).andExpect(status().isBadRequest());
-        mvc.perform(setRole("waiter", "\"*\"", owner, token)).andExpect(status().isBadRequest());
-        assertNull(store.find("waiter").orElseThrow().role());
+        // One good role beside a bad one gives nothing either.
+        mvc.perform(setRoles("waiter", owner, token, "guest", "osmosis")).andExpect(status().isBadRequest());
+        mvc.perform(setRoles("waiter", owner, token, "guest", "superuser")).andExpect(status().isBadRequest());
+        mvc.perform(setRoles("waiter", owner, token, "*")).andExpect(status().isBadRequest());
+        mvc.perform(setRoles("waiter", owner, token, "guest", "guest")).andExpect(status().isBadRequest());
+        assertEquals(List.of(), Accounts.roles(store, "waiter"));
+    }
+
+    @Test
+    void aMalformedListOfRolesChangesNothing() throws Exception {
+        String token = tokenFor(owner);
+        for (String bad : new String[] {"null", "\"guest\"", "{\"role\":\"guest\"}", "[\"guest\"]", "[null]", "[{}]",
+                "[{\"role\":null}]", "[{\"role\":[\"guest\"]}]", "[{\"role\":\"\"}]",
+                "[{\"role\":\"guest\",\"keep\":\"yes\"}]", "[{\"role\":\"guest\",\"keep\":true,\"days\":7}]"}) {
+            mvc.perform(setRolesJson("guestie", owner, token, bad)).andExpect(status().isBadRequest());
+        }
+        // Nothing said about roles is not "none".
+        mvc.perform(change(post("/api/users/guestie/roles"), owner, token)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(change(post("/api/users/guestie/roles"), owner, token)).andExpect(status().isBadRequest());
+        assertEquals(List.of("guest"), Accounts.roles(store, "guestie"));
     }
 
     @Test
     void theOwnersRowCannotBeChanged() throws Exception {
         String token = tokenFor(owner);
         for (String name : new String[] {TestLogin.USERNAME, TestLogin.USERNAME.toUpperCase()}) {
-            mvc.perform(setRole(name, "\"guest\"", owner, token)).andExpect(status().isForbidden());
-            mvc.perform(setRole(name, "null", owner, token)).andExpect(status().isForbidden());
+            mvc.perform(setRoles(name, owner, token, "guest")).andExpect(status().isForbidden());
+            mvc.perform(setRoles(name, owner, token)).andExpect(status().isForbidden());
             mvc.perform(change(post("/api/users/" + name + "/sign-out"), owner, token)).andExpect(status().isForbidden());
             mvc.perform(change(delete("/api/users/" + name), owner, token)).andExpect(status().isForbidden());
         }
@@ -318,7 +348,7 @@ class AdminDashboardTest {
     @Test
     void someoneMissingIsNotFound() throws Exception {
         String token = tokenFor(owner);
-        mvc.perform(setRole("ghost", "\"guest\"", owner, token)).andExpect(status().isNotFound());
+        mvc.perform(setRoles("ghost", owner, token, "guest")).andExpect(status().isNotFound());
         mvc.perform(change(post("/api/users/ghost/sign-out"), owner, token)).andExpect(status().isNotFound());
         mvc.perform(change(delete("/api/users/ghost"), owner, token)).andExpect(status().isNotFound());
     }
@@ -327,12 +357,12 @@ class AdminDashboardTest {
     void aGuestWithAGoodTokenStillCannotChangeAnything() throws Exception {
         Cookie guest = Accounts.user("guestie");
         String token = new AdminControllerToken().of(guest);
-        mvc.perform(setRole("waiter", "\"guest\"", guest, token))
+        mvc.perform(setRoles("waiter", guest, token, "guest"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("no access"));
-        mvc.perform(setRole("guestie", "null", guest, token)).andExpect(status().isForbidden());
+        mvc.perform(setRoles("guestie", guest, token)).andExpect(status().isForbidden());
         mvc.perform(change(delete("/api/users/waiter"), guest, token)).andExpect(status().isForbidden());
         assertTrue(store.find("waiter").isPresent());
-        assertEquals("guest", store.find("guestie").orElseThrow().role());
+        assertEquals(List.of("guest"), Accounts.roles(store, "guestie"));
     }
 
     @Test
@@ -375,7 +405,7 @@ class AdminDashboardTest {
         mvc.perform(onAuth(get("/api/users")).cookie(owner)).andExpect(status().isNotFound());
         mvc.perform(get("/api/users").cookie(owner)).andExpect(status().isNotFound());
         mvc.perform(onAuth(delete("/api/users/waiter")).cookie(owner)).andExpect(status().isNotFound());
-        mvc.perform(onAuth(post("/api/users/waiter/role")).cookie(owner)).andExpect(status().isNotFound());
+        mvc.perform(onAuth(post("/api/users/waiter/roles")).cookie(owner)).andExpect(status().isNotFound());
         assertTrue(store.find("waiter").isPresent());
         // "/" is the login page on one and the dashboard on the other.
         mvc.perform(onAuth(get("/")).cookie(owner))

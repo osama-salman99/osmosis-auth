@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 public class Access {
 
     /** A signed-in person: the answer /api/me gives. */
-    public record Me(String user, boolean owner, String role, List<String> privileges) {}
+    public record Me(String user, boolean owner, List<String> roles, List<String> privileges) {}
 
     private final String ssoKey;
     private final String owner;
@@ -66,21 +66,27 @@ public class Access {
     public Me resolve(String cookie) {
         SsoCookie.Identity id = identity(cookie);
         if (id == null) return null;
-        if (id.owner()) return new Me(owner, true, Roles.OWNER, Roles.privileges(Roles.OWNER));
+        if (id.owner()) return new Me(owner, true, List.of(Roles.OWNER), Roles.privileges(Roles.OWNER));
         Optional<UserStore.User> u = store.find(id.user());
         if (u.isEmpty()) return null;
         if (id.issuedAt() <= u.get().sessionsValidAfter()) return null;
-        String role = activeRole(u.get(), Instant.now().getEpochSecond());
-        return new Me(id.user(), false, role, Roles.privileges(role));
+        List<String> roles = activeRoles(u.get(), Instant.now().getEpochSecond());
+        return new Me(id.user(), false, roles, Roles.privileges(roles));
     }
 
-    /** An account's role as it counts right now: none once a role given for a while has ended. */
-    static String activeRole(UserStore.User u, long now) {
-        return u.roleEnded(now) ? null : effectiveRole(u.role());
+    /** The roles that count for an account right now: not those given for a while that is over. */
+    static List<String> activeRoles(UserStore.User u, long now) {
+        return effectiveRoles(u).stream().filter(h -> !h.ended(now)).map(UserStore.Held::role).toList();
     }
 
-    /** A stored role as it counts for someone who is not the owner: the owner's own role never does. */
-    static String effectiveRole(String stored) {
-        return stored == null || Roles.OWNER.equals(stored) || !Roles.exists(stored) ? null : stored;
+    /**
+     * The roles an account was given, ended or not, in the order the roles are listed. Only roles that are written
+     * down count, and the owner's never does for someone who is not the owner.
+     */
+    static List<UserStore.Held> effectiveRoles(UserStore.User u) {
+        return Roles.all().keySet().stream()
+                .filter(r -> !Roles.OWNER.equals(r))
+                .flatMap(r -> u.roles().stream().filter(h -> h.role().equals(r)))
+                .toList();
     }
 }
