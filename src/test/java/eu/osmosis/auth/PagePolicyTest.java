@@ -59,6 +59,8 @@ class PagePolicyTest {
         assertTrue(m.find(), what + ": " + csp);
         assertTrue(csp.startsWith("default-src 'none'; "), what);
         assertTrue(csp.contains("; form-action 'self' https://example.test https://*.example.test;"), what);
+        // The shared opening script sends how long the opening took to one of the site's apps.
+        assertTrue(csp.contains("; connect-src 'self' https://example.test https://*.example.test;"), what);
         assertTrue(csp.contains("; base-uri 'none';"), what);
         // Scripts a script writes come from the bare domain; every other one carries the word.
         String written = page.replace("document.write('<script src=\"' + osmosisRoot + '/", "");

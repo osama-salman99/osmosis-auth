@@ -43,7 +43,8 @@ class PagePolicy implements WebMvcConfigurer {
                 + "; style-src 'self' 'unsafe-inline' " + look
                 + "; font-src 'self' " + look
                 + "; img-src 'self' data: " + ours
-                + "; connect-src 'self' " + root
+                // The shared opening script tells one of the site's apps how long each opening took.
+                + "; connect-src 'self' " + ours
                 + "; manifest-src 'self'; worker-src 'self'"
                 // A sign-in is sent on to the app it was for, and Chrome checks that address too.
                 + "; form-action 'self' " + ours
