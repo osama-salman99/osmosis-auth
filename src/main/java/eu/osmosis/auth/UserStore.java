@@ -34,7 +34,6 @@ public class UserStore {
             CREATE TABLE IF NOT EXISTS users (
                 username text PRIMARY KEY,
                 password_hash text NOT NULL,
-                role text NULL,
                 created_at bigint NOT NULL,
                 last_sign_in bigint NULL,
                 sessions_valid_after bigint NOT NULL
@@ -45,21 +44,14 @@ public class UserStore {
      * whoever signs up under a removed name later starts with none.
      */
     static final String USER_ROLES = """
-            CREATE TABLE user_roles (
+            CREATE TABLE IF NOT EXISTS user_roles (
                 username text NOT NULL REFERENCES users (username) ON DELETE CASCADE,
                 role text NOT NULL,
                 until bigint NULL,
                 PRIMARY KEY (username, role)
             )""";
 
-    /**
-     * Until {@code user_roles} an account held one role, in {@code role} and this column. Both are only read once,
-     * to fill that table; they are emptied when an account's roles change, so that going back to an older version
-     * never brings a role back that was taken away.
-     */
-    static final String ROLE_UNTIL = "ALTER TABLE users ADD COLUMN IF NOT EXISTS role_until bigint NULL";
-
-    /** Added later too: the code shown at sign-up ({@link Passwords#signupCode}); null for older accounts. */
+    /** Added later: the code shown at sign-up ({@link Passwords#signupCode}); null for older accounts. */
     static final String SIGNUP_CODE = "ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_code text NULL";
 
     // One row per role held; an account with none is one row with no role.
@@ -134,28 +126,10 @@ public class UserStore {
     private synchronized void makeTables() {
         if (ready) return;
         jdbc.sql(SCHEMA).update();
-        jdbc.sql(ROLE_UNTIL).update();
         jdbc.sql(SIGNUP_CODE).update();
-        moveRoles();
+        jdbc.sql(USER_ROLES).update();
         log.info("User tables ready");
         ready = true;
-    }
-
-    /**
-     * Makes {@code user_roles} and moves the one role each account held into it, both or neither, and only the
-     * first time: moved again on a later start, it would give back what was taken away since. (A second copy of the
-     * app at that same moment fails here, and finds the table on its next try.)
-     */
-    private void moveRoles() {
-        together.executeWithoutResult(tx -> {
-            int there = jdbc.sql("SELECT COUNT(*) FROM information_schema.tables "
-                    + "WHERE table_schema = CURRENT_SCHEMA AND table_name = 'user_roles'").query(Integer.class).single();
-            if (there > 0) return;
-            jdbc.sql(USER_ROLES).update();
-            int moved = jdbc.sql("INSERT INTO user_roles (username, role, until) "
-                    + "SELECT username, role, role_until FROM users WHERE role IS NOT NULL").update();
-            log.info("Made the table of roles held; {} moved into it", moved);
-        });
     }
 
     private void ensureReady() {
@@ -231,8 +205,8 @@ public class UserStore {
     public Change changeRoles(String username, UnaryOperator<List<Held>> change) {
         return run("roles", () -> together.execute(tx -> {
             // Holds the account's row until the end, and says whether there is one.
-            if (jdbc.sql("UPDATE users SET role = NULL, role_until = NULL WHERE username = ?")
-                    .param(username).update() == 0) return Change.NO_SUCH_USER;
+            if (jdbc.sql("SELECT username FROM users WHERE username = ? FOR UPDATE").param(username)
+                    .query(String.class).optional().isEmpty()) return Change.NO_SUCH_USER;
             List<Held> held = jdbc.sql(SELECT + "WHERE u.username = ?").param(username)
                     .query(UserStore::accounts).getFirst().roles();
             List<Held> wanted = change.apply(held);
