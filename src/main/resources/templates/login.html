@@ -118,6 +118,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
      launcher's waiting colour. You see the answer in the light before you read
      the strip of text, and the accent — the button you are about to press
      again — stays red throughout, because the action has not changed. */
+  /* What moves or fades does so by one of these numbers, which only paints: a running transform or opacity is lifted out of
+     the page by the browser and put back after, and on a tablet it was missing for a frame each time. */
+  @property --push { syntax: '<number>'; inherits: false; initial-value: 1; }
+  @property --show { syntax: '<number>'; inherits: false; initial-value: 1; }
   .field {
     position: fixed; inset: -25%; z-index: 0; pointer-events: none;
     /* Seven sources at the launcher's own positions and mix levels. What makes
@@ -177,9 +181,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .panel::before {
     content: ''; position: absolute; z-index: -1; inset: -40%;
     background: radial-gradient(50% 50% at 30% 110%, var(--red) 0%, transparent 68%);
-    opacity: .10; transition: opacity var(--state) ease;
+    --show: .10; opacity: var(--show); transition: --show var(--state) ease;
   }
-  .panel:focus-within::before { opacity: .16; }
+  .panel:focus-within::before { --show: .16; }
 
   label {
     display: block;
@@ -226,12 +230,13 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     background: color-mix(in srgb, var(--red) 70%, #7A0C1C);   /* deep enough for the white word on it (4.8:1) */
     cursor: pointer;
     touch-action: manipulation;
-    transition: background var(--state) ease, transform var(--state) cubic-bezier(.2,.8,.2,1);
+    scale: var(--push);
+    transition: background var(--state) ease, --push var(--state) cubic-bezier(.2,.8,.2,1);
   }
   @media (hover: hover) and (pointer: fine) {
     button:hover { background: color-mix(in srgb, var(--red) 60%, #7A0C1C); }
   }
-  button:active { background: color-mix(in srgb, var(--red) 50%, #7A0C1C); transform: scale(.985); transition-duration: var(--press); }
+  button:active { background: color-mix(in srgb, var(--red) 50%, #7A0C1C); --push: .985; transition-duration: var(--press); }
   button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
   /* ── show password ──
@@ -245,7 +250,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     width: 44px; height: 44px; margin: 0; padding: 0;
     display: grid; place-items: center;
     border: 0; border-radius: 50%;
-    background: transparent; transform: none;
+    background: transparent; --push: 1;
     color: var(--soft);
   }
   @media (hover: hover) and (pointer: fine) {
@@ -329,7 +334,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   @media (prefers-reduced-motion: reduce) {
     .field { animation: none; }
     button { transition: background var(--state) ease; }
-    button:active { transform: none; }
+    button:active { --push: 1; }
   }
 
   /* Big monitors and TVs: the page grows as a whole to fill the screen . Under zoom,

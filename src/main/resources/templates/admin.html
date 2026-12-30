@@ -168,6 +168,14 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .top .logo { width: 28px; height: 28px; flex: none; display: block; }
   h1 { margin: 0; flex: 1; font-size: var(--f-title); font-weight: 600; letter-spacing: -.015em; line-height: 28px; }
 
+  /* What moves: a part never moves or fades by `transform` or `opacity` itself, but by one of these numbers. For as long as
+     a transform or a fade runs the browser cuts the page into new drawings, that part and whatever lies over it, and on a
+     tablet a drawing made anew was missing for a frame or two: a flash, at the start and again at the end. A number that
+     changes only paints. The script moves things by paintMove. */
+  @property --show { syntax: '<number>'; inherits: false; initial-value: 1; }
+  @property --slide-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
+  @property --slide-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
   /* Buttons: capsules with a fill and no outline. Quiet ones carry a tint of the rose, the main one is filled. */
   button, .btn { font: inherit; }
   .btn {
@@ -256,8 +264,8 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   .mark.yes { color: var(--brand-ink); }
   .mark.no { color: color-mix(in srgb, var(--soft) 45%, transparent); }
   /* While roles are being picked for someone, the other roles' columns fade, so theirs read on their own. */
-  .privs .rh, .privs .mark, .who .tag { transition: opacity var(--state) ease; }
-  .privs .dim { opacity: .25; }
+  .privs .rh, .privs .mark, .who .tag { opacity: var(--show); transition: --show var(--state) ease; }
+  .privs .dim { --show: .25; }
   @media (prefers-reduced-motion: reduce) { .privs .rh, .privs .mark, .who .tag { transition: none; } }
   .key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 16px var(--x) 0;
     font-size: var(--f-note); color: var(--soft); }
@@ -386,10 +394,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     bottom: calc(env(safe-area-inset-bottom) + 64px);
     display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: var(--r-card);
     font-size: var(--f-side); font-weight: 600; color: var(--page); background: var(--text); box-shadow: var(--raise);
-    opacity: 0; transform: translateY(8px); pointer-events: none;
-    transition: opacity var(--state) ease, transform var(--state) var(--in);
+    --show: 0; --slide-y: 8px; opacity: var(--show); translate: 0 var(--slide-y); pointer-events: none;
+    transition: --show var(--state) ease, --slide-y var(--state) var(--in);
   }
-  .toast.on { opacity: 1; transform: none; }
+  .toast.on { --show: 1; --slide-y: 0px; }
   .toast svg { width: 16px; height: 16px; flex: none; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 12px 0 8px; font-size: var(--f-note); font-weight: 600; line-height: 18px; color: var(--text); }
@@ -431,10 +439,10 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     padding: 13px var(--x); border-radius: var(--r-card);
     font-size: var(--f-side); font-weight: 500; color: var(--danger-ink);
     background: color-mix(in srgb, var(--danger) 16%, var(--card)); box-shadow: var(--raise);
-    opacity: 0; transform: translateY(8px); visibility: hidden;
-    transition: opacity var(--state) ease, transform var(--state) var(--in), visibility 0s linear var(--state);
+    --show: 0; --slide-y: 8px; opacity: var(--show); translate: 0 var(--slide-y); visibility: hidden;
+    transition: --show var(--state) ease, --slide-y var(--state) var(--in), visibility 0s linear var(--state);
   }
-  .problem.on { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
+  .problem.on { --show: 1; --slide-y: 0px; visibility: visible; transition-delay: 0s; }
   /* Room under the last row, so the line never covers it. */
   body.trouble .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
   .problem svg { width: 18px; height: 18px; flex: none; }
@@ -546,7 +554,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
 
   /* Switching tabs: the fleet's switch (as on Health). The old panel's picture slides 24px away from the
      way you are going and fades out; the new one slides in 24px from its own side. Only the pictures move,
-     never the live page; the tab row and the version badge sit on their own layers and stay put. */
+     never the live page; the tab row and the version badge sit on their own layers and stay put.
+     This is the iPhone's: elsewhere the pictures made the page blank for a moment, so there the new panel shows at once and
+     slides in by the numbers above (switchTo). */
   .tabs { view-transition-name: tx-bar; }
   #osmosis-ver { view-transition-name: tx-badge; }
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
@@ -822,20 +832,43 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   function ms(name) { var v = styles.getPropertyValue(name).trim(), n = parseFloat(v); return /ms$/.test(v) ? n : n * 1000; }
   var STATE = ms('--state'), PANEL = ms('--panel'), IN = styles.getPropertyValue('--in').trim(), OUT = styles.getPropertyValue('--out').trim();
   function glide(open) { return { duration: open ? PANEL : STATE, easing: open ? IN : OUT, fill: open ? 'none' : 'forwards' }; }
+  // Moves or fades one part by the numbers registered in the style sheet (which says why): x in px, show from 0 to 1, and in
+  // `more` a frame's plain styles (a height, a margin). The styles it needs stay on it only while it runs. An iPhone moves it
+  // by the real thing instead: nothing blinks there, and that runs smoothly beside a busy page, which a number does not.
+  var SMOOTH = window.CSS && CSS.supports('-webkit-touch-callout', 'none');
+  function paintMove(box, frames, opts) {
+    var moves = 'x' in frames[0], fades = 'show' in frames[0];
+    function wear(on) {
+      if (SMOOTH) return;
+      box.style.translate = on && moves ? 'var(--slide-x) 0' : '';
+      box.style.opacity = on && fades ? 'var(--show)' : '';
+    }
+    wear(true);
+    var a = box.animate(frames.map(function (f) {
+      var o = Object.assign({}, f.more);
+      if (moves) { if (SMOOTH) o.translate = f.x + 'px 0'; else o['--slide-x'] = f.x + 'px'; }
+      if (fades) o[SMOOTH ? 'opacity' : '--show'] = f.show;
+      return o;
+    }), opts);
+    box.paintMove = a;
+    a.finished.then(function () { return opts.fill !== 'forwards'; }, function () { return true; })
+      .then(function (over) { if (over && box.paintMove === a) wear(false); });
+    return a;
+  }
   // The edit panel's height glides open or shut, so the rows under it move with it. Reduced motion: it fades
   // in and out instead.
   function slide(box, open, done) {
     if (!box || !box.animate) { if (done) done(); return; }
     if (still.matches) {
-      var f = box.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: STATE, easing: 'ease', fill: open ? 'none' : 'forwards' });
+      var f = paintMove(box, [{ show: open ? 0 : 1 }, { show: open ? 1 : 0 }], { duration: STATE, easing: 'ease', fill: open ? 'none' : 'forwards' });
       f.onfinish = function () { if (done) done(); };
       return;
     }
     var h = box.scrollHeight, cs = getComputedStyle(box);
-    var full = { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, opacity: 1 };
-    var shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', opacity: 0 };
+    var full = { show: 1, more: { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth } };
+    var shut = { show: 0, more: { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px' } };
     box.classList.add('sliding');
-    var a = box.animate(open ? [shut, full] : [full, shut], glide(open));
+    var a = paintMove(box, open ? [shut, full] : [full, shut], glide(open));
     a.onfinish = function () { if (open) box.classList.remove('sliding'); if (done) done(); };
   }
   // On a phone on its side the accounts scroll in a column of their own: the opened one moves to its top, so its
@@ -1150,7 +1183,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     // Reduced motion: nothing moves; what goes fades out, what comes fades in.
     if (still.matches) {
       parts.forEach(function (p) {
-        var a = p.margin ? { onfinish: null } : p.el.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }],
+        var a = p.margin ? { onfinish: null } : paintMove(p.el, [{ show: open ? 0 : 1 }, { show: open ? 1 : 0 }],
           { duration: STATE, easing: 'ease', fill: open ? 'none' : 'forwards' });
         if (p.margin) { if (--left === 0 && done) done(); return; }
         a.onfinish = function () { if (--left === 0 && done) done(); };
@@ -1159,7 +1192,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     }
     parts.forEach(function (p) {
       var el = p.el, cs = getComputedStyle(el);
-      var full = { opacity: 1 }, shut = { opacity: 0 };
+      var full = {}, shut = {};
       if (p.margin) { full.marginTop = cs.marginTop; shut.marginTop = '0px'; }
       else {
         full.height = el.offsetHeight + 'px'; shut.height = '0px';
@@ -1167,8 +1200,9 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
         full.borderTopWidth = cs.borderTopWidth; shut.borderTopWidth = '0px';
         el.style.overflow = 'hidden';
       }
-      if (p.margin) { delete full.opacity; delete shut.opacity; }
-      var a = el.animate(open ? [shut, full] : [full, shut], glide(open));
+      full = { more: full }; shut = { more: shut };
+      if (!p.margin) { full.show = 1; shut.show = 0; }
+      var a = paintMove(el, open ? [shut, full] : [full, shut], glide(open));
       a.onfinish = function () {
         if (open) el.style.overflow = '';
         if (--left === 0 && done) done();
@@ -1177,7 +1211,7 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
   }
   function unfold(parts) { fold(parts, true); }
   // After a fold the block is drawn afresh: drop what the fold left on it.
-  function unpin(el) { el.getAnimations().forEach(function (a) { a.cancel(); }); el.style.overflow = ''; }
+  function unpin(el) { el.getAnimations().forEach(function (a) { a.cancel(); }); el.style.overflow = ''; el.style.opacity = ''; }
   var shown = null;   // who was on screen after the last draw, so the next one knows who came and who went
   var folding = false;
 
@@ -1337,6 +1371,11 @@ document.write('<script src="' + osmosisRoot + '/osmosis-start.js?2"><\/script>'
     var from = tabs.filter(function (t) { return !document.getElementById('p-' + t).hidden; })[0];
     if (cut || from === name || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { show(name, focus); return; }
     var dir = tabs.indexOf(name) > tabs.indexOf(from) ? 1 : -1, root = document.documentElement.style;
+    if (!SMOOTH) {
+      show(name, focus);
+      paintMove(document.getElementById('p-' + name), [{ x: dir * 16, show: .4 }, { x: 0, show: 1 }], { duration: STATE, easing: IN });
+      return;
+    }
     root.setProperty('--tx-out', (-dir * 24) + 'px');
     root.setProperty('--tx-in', (dir * 24) + 'px');
     var old = document.getElementById('p-' + from), next = document.getElementById('p-' + name);
