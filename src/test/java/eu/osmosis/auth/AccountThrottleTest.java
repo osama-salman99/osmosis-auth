@@ -1,6 +1,7 @@
 package eu.osmosis.auth;
 
 import org.springframework.test.context.bean.override.convention.TestBean;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -78,6 +79,24 @@ class AccountThrottleTest {
         attempt("203.0.113.5", "wrong", null).andExpect(status().isTooManyRequests());
         // Even the right password waits on a new device: a guesser can't tell which guess was right.
         attempt("203.0.113.6", TestLogin.PASSWORD, null).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void theOwnersNameInAnotherSpellingIsPausedLikeAnyOther() throws Exception {
+        // Answering "wrong" to one spelling of a name while every other name says "paused" would tell a stranger
+        // that this is the owner's sign-in name.
+        spreadGuesses(null);
+        String other = TestLogin.USERNAME.toUpperCase(java.util.Locale.ROOT);
+        mvc.perform(post("/login").header("CF-Connecting-IP", "203.0.113.8").param("username", other)
+                .param("password", "wrong")).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void aFloodOfMadeUpNamesDoesNotEndAPause() {
+        AccountThrottle t = new AccountThrottle();
+        for (int i = 0; i < CAP; i++) t.tryTake("u:guestie");
+        for (int i = 0; i < 6000; i++) t.tryTake("u:made-up-" + i);
+        assertFalse(t.tryTake("u:guestie"), "still paused");
     }
 
     @Test

@@ -216,10 +216,13 @@ public class LoginController {
         long now = Instant.now().getEpochSecond();
         boolean ownerAttempt = username.equals(adminUsername);
         String name = ownerAttempt ? adminUsername : UserNames.normalize(username);
-        String accountKey = AccountThrottle.key(ownerAttempt, name);
+        // The owner's name in another spelling never signs in, but counts as a try at the owner: with a count of
+        // its own it would go on answering "wrong" where any other name says "paused", and so give the name away.
+        boolean ownersName = ownerAttempt || name.equals(UserNames.normalize(adminUsername));
+        String accountKey = AccountThrottle.key(ownersName, name);
         // A device that has signed in to this account before is never held by its cap, so its
         // person still gets in while someone spread over many addresses is guessing.
-        boolean knownDevice = ownerAttempt
+        boolean knownDevice = ownersName
                 ? KnownDevice.valid(ssoKey, device, now)
                 : KnownDevice.validFor(ssoKey, userDevice, name, now);
         if (!knownDevice && !accountThrottle.tryTake(accountKey)) {

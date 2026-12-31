@@ -90,9 +90,13 @@ public class AccountThrottle {
 
     private void evict() {
         if (failures.size() <= MAX_TRACKED_ACCOUNTS) return;
-        Iterator<Map.Entry<String, Deque<Long>>> it = failures.entrySet().iterator();
-        while (failures.size() > MAX_TRACKED_ACCOUNTS && it.hasNext()) {
-            if (!it.next().getKey().equals(OWNER_KEY)) it.remove();
+        // A paused name goes last: otherwise a flood of made-up names would push it out and end its pause early.
+        for (boolean pausedToo : new boolean[] {false, true}) {
+            Iterator<Map.Entry<String, Deque<Long>>> it = failures.entrySet().iterator();
+            while (failures.size() > MAX_TRACKED_ACCOUNTS && it.hasNext()) {
+                Map.Entry<String, Deque<Long>> e = it.next();
+                if (!e.getKey().equals(OWNER_KEY) && (pausedToo || e.getValue().size() < MAX_FAILURES)) it.remove();
+            }
         }
     }
 
