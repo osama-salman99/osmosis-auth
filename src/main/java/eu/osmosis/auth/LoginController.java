@@ -276,12 +276,12 @@ public class LoginController {
         boolean notLetIn = ok && row != null && Access.effectiveRoles(row).isEmpty();
         if (!ok || notLetIn) {
             // The endpoint is public: log failed attempts so a brute-force can be noticed, but never
-            // what was typed -- a password typed into the name field would land in the journal. Only
-            // which account it was for: the owner, a real account (by its stored name), or none.
+            // what was typed -- a password typed into the name field would land in the journal. Only a
+            // hint of which account it was for: the owner, a real account (its first two letters), or none.
             // clientIp is the real visitor; remoteAddr only the proxy hop.
             log.warn("Failed login attempt{}: account={} clientIp={} remoteAddr={} knownDevice={}",
                     notLetIn ? " (right password, not let in)" : "",
-                    ownerAttempt ? "owner" : row != null ? logSafe(row.username()) : "unknown",
+                    ownerAttempt ? "owner" : row != null ? accountHint(row.username()) : "unknown",
                     logSafe(ip), request.getRemoteAddr(), knownDevice);
             sleepQuietly(failedLoginDelayMs);
             return "redirect:/?error=1&next=" + urlEncode(dest);

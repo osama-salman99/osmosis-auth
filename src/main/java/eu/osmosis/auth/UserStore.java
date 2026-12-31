@@ -240,6 +240,11 @@ public class UserStore {
                 jdbc.sql("INSERT INTO user_roles (username, role, until) VALUES (?, ?, ?)")
                         .params(username, h.role(), h.until()).update();
             }
+            // The sign-up code is there to tell who is asking; once let in, nothing needs it any more.
+            if (!wanted.isEmpty()) {
+                jdbc.sql("UPDATE users SET signup_code = NULL WHERE username = ? AND signup_code IS NOT NULL")
+                        .param(username).update();
+            }
             return Change.DONE;
         }));
     }

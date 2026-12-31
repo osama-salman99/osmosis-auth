@@ -3,6 +3,7 @@ package eu.osmosis.auth;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -168,6 +169,8 @@ class AdminDashboardTest {
         Accounts.give(store, "asker", "guest");
         mvc.perform(onAdmin(get("/api/users")).cookie(owner))
                 .andExpect(jsonPath("$.users[?(@.username=='asker')].code").isEmpty());
+        // Let in, so nobody needs the code any more: it is not kept either.
+        assertNull(store.find("asker").orElseThrow().signupCode());
         store.delete("asker");
     }
 

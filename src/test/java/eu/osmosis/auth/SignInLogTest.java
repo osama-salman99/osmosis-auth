@@ -86,6 +86,15 @@ class SignInLogTest {
     }
 
     @Test
+    void aWrongPasswordNamesTheAccountOnlyRoughly(CapturedOutput out) throws Exception {
+        signIn("198.51.100.78", "guestie", "not the password");
+
+        String log = out.getAll();
+        assertTrue(log.contains("Failed login attempt: account=gu* "), "enough to see which account is being tried");
+        assertFalse(log.contains("guestie"), "never the whole name");
+    }
+
+    @Test
     void noCookieMeansNoLine(CapturedOutput out) throws Exception {
         // A wrong password, and a right one for someone the owner has not let in yet.
         assertNull(Accounts.ssoSet(signIn("198.51.100.78", TestLogin.USERNAME, "not the password")));
